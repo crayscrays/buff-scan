@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {RepCounter,angle,weightCandidates,jointSample} from './dist/engine.mjs';
+assert.equal(angle({x:0,y:0},{x:1,y:0},{x:2,y:0}),180);
+const run=(counter,values,start=0,side=23)=>{let t=start;for(const value of values){for(let i=0;i<10;i++){counter.update(value,t,side);t+=.05;}}return t;};
+const squat=new RepCounter('squat');run(squat,[175,90,175,90,175]);assert.equal(squat.reps.length,2,'Two complete squats');
+const partial=new RepCounter('squat');run(partial,[175,125,175,125,175]);assert.equal(partial.reps.length,0,'Partial bends do not count');
+const curl=new RepCounter('curl');run(curl,[170,45,170]);assert.equal(curl.reps.length,1,'Curl uses its own thresholds');
+const lost=new RepCounter('squat');let t=run(lost,[175,90]);lost.update(NaN,t+1);run(lost,[175],t+2);assert.equal(lost.reps.length,0,'Tracking loss invalidates unfinished rep');
+const side=new RepCounter('squat');t=run(side,[175,90]);run(side,[175],t,24);assert.equal(side.reps.length,0,'Side switch invalidates unfinished rep');
+assert.deepEqual(weightCandidates('20 kg 20 kg 12.5 lbs 2026'),[{value:20,unit:'kg'},{value:12.5,unit:'lb'}]);assert.deepEqual(weightCandidates('20 30 40'),[],'Unlabelled numbers are not weights');
+assert.equal(jointSample([], 'squat'),null);console.log('Passed: angles, full cycles, partials, tracking loss, side switches, weight label parsing, absent landmarks.');
