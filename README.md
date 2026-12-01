@@ -69,3 +69,7 @@ Tests cover complete/partial reps, side switches, tracking loss, exercise-vote e
 - [Tesseract.js, Apache-2.0](https://github.com/naptha/tesseract.js)
 
 No training dataset is bundled. Third-party software and model terms remain their respective owners'.
+
+## Railway hosting
+
+The root Staticfile serves dist through Railpack. The custom Caddyfile permits WebAssembly compilation (wasm-unsafe-eval), AI workers and blob-backed video playback, while keeping general JavaScript eval disabled. It applies the policy to both pages and worker responses. Open /diagnostics.html to check WebAssembly and initialize both models without camera access.

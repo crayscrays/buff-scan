@@ -1,0 +1,19 @@
+{
+ admin off
+ persist_config off
+ auto_https off
+}
+:{$PORT:8080} {
+ root * /app/dist
+ encode gzip zstd
+ header {
+  X-Content-Type-Options "nosniff"
+  Referrer-Policy "strict-origin-when-cross-origin"
+  Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net; worker-src 'self' blob: https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https: blob:; media-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'self';"
+  -Server
+ }
+ @fresh path / /index.html /app.js /classifier-worker.js /diagnostics.html /diagnostics.js
+ header @fresh Cache-Control "no-cache"
+ respond /health 200
+ file_server
+}
