@@ -10,14 +10,8 @@ const side=new RepCounter('squat');t=run(side,[175,90]);run(side,[175],t,24);ass
 assert.deepEqual(weightCandidates('20 kg 20 kg 12.5 lbs 2026'),[{value:20,unit:'kg'},{value:12.5,unit:'lb'}]);assert.deepEqual(weightCandidates('20 30 40'),[],'Unlabelled numbers are not weights');
 assert.equal(jointSample([], 'squat'),null);console.log('Passed: angles, full cycles, partials, tracking loss, side switches, weight label parsing, absent landmarks.');
 
-import {AutoSet,ClassVotes,WeightEvidence,PROMPTS,bodyFeatures} from './dist/auto-engine.mjs';
+import {AutoSet,WeightEvidence,bodyFeatures} from './dist/auto-engine.mjs';
 import {readFile} from 'node:fs/promises';
-const votes=new ClassVotes();
-const prediction=key=>[{label:PROMPTS[key],score:.75},{label:PROMPTS.rest,score:.1}];
-assert.equal(votes.add(prediction('squat'),0),null);
-assert.equal(votes.add(prediction('squat'),3),'squat');
-assert.equal(votes.current(16),null,'Old visual evidence expires');
-assert.equal(votes.add([{label:PROMPTS.curl,score:.42},{label:PROMPTS.squat,score:.4}],17),null,'Ambiguous exercise stays unknown');
 const weights=new WeightEvidence();
 weights.add('20 kg',0);weights.add('20 kg',.2);assert.equal(weights.suggestion(),null,'Same moment cannot establish a label');
 weights.add('20 kg',4);assert.equal(weights.suggestion().value,20);
@@ -29,7 +23,7 @@ const features=knee=>({side:11,knee,elbow:175,upright:true,horizontal:false,elbo
 for(const value of [175,90,175,90,175])for(let j=0;j<10;j++){auto.update(features(value),at,'squat');at+=.05;}
 assert.equal(auto.exercise,'squat');assert.equal(auto.reps.length,2,'Initial establishing reps are retained');
 const unknown=new AutoSet();let ut=0;for(const value of [175,90,175,90,175])for(let j=0;j<10;j++){unknown.update(features(value),ut,null);ut+=.05;}
-assert.equal(unknown.exercise,null,'Pose cycles alone do not invent exercise recognition');
+assert.equal(unknown.exercise,'squat','Repeated knee cycles recognize squats without image classification');
 // Each frame moves less than five degrees, but cumulative motion must keep the set alive.
 for(let j=0;j<130;j++){auto.update(features(175-j*.5),at,'squat');at+=.1;}
 assert.equal(auto.shouldFinish(at),false,'Slow continuous motion does not end a set');
@@ -63,3 +57,16 @@ async function startupCase({cancel=false,deny=false,modelFailure=false}={}){
 }
 await startupCase();await startupCase({cancel:true});await startupCase({deny:true});await startupCase({modelFailure:true});
 console.log('Passed: immediate preview, delayed AI startup, cancellation, denied camera access and AI failure recovery.');
+
+for(const key of ['curl','press','pushup']){
+ const set=new AutoSet();let tm=0;
+ for(const elbow of [175,45,175,45,175])for(let n=0;n<10;n++){
+ set.update({side:11,elbow,knee:175,upperVisible:true,lowerVisible:false,upright:key!=='pushup',horizontal:key==='pushup',elbowLow:key==='curl',elbowHigh:key==='press',wristHigh:key==='press',wristBelow:key==='pushup'},tm);tm+=.05;
+ }
+ assert.equal(set.exercise,key);assert.equal(set.reps.length,2);
+}
+const still=new AutoSet();for(let n=0;n<200;n++)still.update(features(175),n*.05);assert.equal(still.exercise,null,'Standing still does not match an exercise');
+const cropped=Array.from({length:33},()=>({x:0,y:0,visibility:0}));
+for(const [i,x,y] of [[11,.4,.2],[13,.4,.4],[15,.4,.6],[23,.4,.7]])cropped[i]={x,y,visibility:.9};
+const upper=bodyFeatures(cropped,640,480);assert.ok(upper.upperVisible);assert.equal(upper.lowerVisible,false);assert.ok(Number.isFinite(upper.elbow));assert.ok(Number.isNaN(upper.knee));
+console.log('Passed: four pose templates, stationary rejection and upper-body-only tracking.');

@@ -1,46 +1,40 @@
 import {angle, RepCounter, weightCandidates} from './engine.mjs';
 export const EXERCISES = {squat:'Squat',curl:'Biceps curl',press:'Shoulder press',pushup:'Push-up',unknown:'Unclassified movement'};
-export const PROMPTS = {
- squat:'a person performing a squat exercise', curl:'a person performing a biceps curl exercise',
- press:'a person performing an overhead shoulder press exercise', pushup:'a person performing a push-up on the floor',
- rest:'a person standing still or resting between exercises', setup:'a person walking or picking up equipment',
- other:'a person doing a different exercise such as a deadlift, bench press, row or lunge'
-};
-export class ClassVotes {
- constructor(){this.votes=[];}
- add(predictions,t){const sorted=[...predictions].sort((a,b)=>b.score-a.score);const top=sorted[0];const key=Object.keys(PROMPTS).find(k=>PROMPTS[k]===top?.label);const accepted=top?.score>=.4&&top.score-(sorted[1]?.score||0)>=.12;
- this.votes.push({key:accepted?key:null,t});this.votes=this.votes.filter(v=>t-v.t<12).slice(-4);return this.current(t);}
- current(t){const recent=this.votes.filter(v=>t-v.t<12);if(recent.length<2)return null;const last=recent.slice(-2);return last[0].key&&last[0].key===last[1].key&&EXERCISES[last[1].key]?last[1].key:null;}
-}
 export function bodyFeatures(points,w=1,h=1,preferred=null){
  if(!points?.length)return null;
  const sides=[[11,13,15,23,25,27],[12,14,16,24,26,28]];
- const candidates=sides.map(ids=>({ids,score:Math.min(...ids.map(i=>points[i]?.visibility??0))}));
- const chosen=candidates.find(x=>x.ids[0]===preferred&&x.score>=.65)||candidates.sort((a,b)=>b.score-a.score)[0];
- if(chosen.score<.65)return null;
- const p=chosen.ids.map(i=>({x:points[i].x*w,y:points[i].y*h}));const [s,e,wr,hip,knee,ankle]=p;
+ const visibility=ids=>Math.min(...ids.map(i=>points[i]?.visibility??0));
+ const candidates=sides.map(ids=>({ids,score:visibility([ids[0],ids[3]]),upper:visibility(ids.slice(0,4)),lower:visibility([ids[0],...ids.slice(3)])}));
+ const usable=x=>x.score>=.5&&(x.upper>=.5||x.lower>=.5);
+ const chosen=candidates.find(x=>x.ids[0]===preferred&&usable(x))||candidates.filter(usable).sort((a,b)=>Math.max(b.upper,b.lower)-Math.max(a.upper,a.lower))[0];
+ if(!chosen)return null;
+ const p=chosen.ids.map(i=>({x:(points[i]?.x??0)*w,y:(points[i]?.y??0)*h}));const [s,e,wr,hip,knee,ankle]=p;
  const torso=Math.hypot(s.x-hip.x,s.y-hip.y);if(torso<1)return null;
- return {side:chosen.ids[0],elbow:angle(s,e,wr),knee:angle(hip,knee,ankle),
- upright:Math.abs(s.x-hip.x)<Math.abs(s.y-hip.y)*.8,
+ return {side:chosen.ids[0],upperVisible:chosen.upper>=.5,lowerVisible:chosen.lower>=.5,
+ elbow:chosen.upper>=.5?angle(s,e,wr):NaN,knee:chosen.lower>=.5?angle(hip,knee,ankle):NaN,
+ upright:Math.abs(s.x-hip.x)<Math.abs(s.y-hip.y)*1.8,
  horizontal:Math.abs(s.y-hip.y)<Math.abs(s.x-hip.x)*.65,
- elbowLow:e.y>s.y+torso*.12, wristHigh:wr.y<s.y+torso*.25,
- elbowHigh:e.y<s.y+torso*.5, wristBelow:wr.y>s.y,
+ elbowLow:e.y>s.y+torso*.2, wristHigh:wr.y<s.y+torso*.2,
+ elbowHigh:e.y<=s.y+torso*.2,wristBelow:wr.y>s.y,
  points:p,torso};
 }
-export function eligible(f,key){if(!f)return false;return key==='squat'?f.upright:key==='curl'?f.upright&&f.elbowLow:key==='press'?f.upright&&f.elbowHigh&&f.wristHigh:key==='pushup'?f.horizontal&&f.wristBelow:false;}
+export function eligible(f,key){if(!f)return false;return key==='squat'?f.lowerVisible!==false&&f.upright:key==='curl'?f.upperVisible!==false&&f.upright&&f.elbowLow:key==='press'?f.upperVisible!==false&&f.upright&&f.elbowHigh&&f.wristHigh:key==='pushup'?f.upperVisible!==false&&f.horizontal&&f.wristBelow:false;}
+
 export class AutoSet {
  constructor(){this.counters=Object.fromEntries(Object.keys(EXERCISES).filter(k=>k!=='unknown').map(k=>[k,new RepCounter(k==='squat'?'squat':k==='curl'?'curl':'press')]));this.exercise=null;this.lastRep=null;this.lastMovement=null;this.lastValue=null;this.side=null;this.startedAt=null;}
- update(f,t,visualKey){
+ update(f,t){
  if(f)this.side=f.side;
  for(const [key,c] of Object.entries(this.counters)){
  const valid=eligible(f,key);const value=key==='squat'?f?.knee:f?.elbow;
  const rep=c.update(valid?value:NaN,t,f?.side??0);
  if(this.exercise===key){if(valid&&(this.lastValue===null||Math.abs(value-this.lastValue)>5)){this.lastMovement=t;this.lastValue=value;}if(rep)this.lastRep=t;}
  }
- if(!this.exercise&&visualKey&&this.counters[visualKey]){
- const reps=this.counters[visualKey].reps.filter(r=>t-r.end<20);
- if(reps.length>=2){this.exercise=visualKey;this.counters[visualKey].reps=reps;this.startedAt=reps[0].start;this.lastRep=reps.at(-1).end;this.lastMovement=t;}
+ if(!this.exercise){
+ const matches=Object.entries(this.counters).map(([key,c])=>({key,reps:c.reps.filter(r=>t-r.end<20)})).filter(x=>eligible(f,x.key)&&x.reps.length>=2);
+ // Stay unclassified if two different movement patterns both qualify.
+ if(matches.length===1){const {key,reps}=matches[0];this.exercise=key;this.counters[key].reps=reps;this.startedAt=reps[0].start;this.lastRep=reps.at(-1).end;this.lastMovement=t;}
  }
+
  return this.exercise;
  }
  get reps(){return this.exercise?this.counters[this.exercise].reps:[];}
