@@ -6,7 +6,7 @@ let run=0,lastClassify=-10,lastOCR=-10,lastPoseTick=0,latestPoints=null,timer,wa
 const dbPromise=new Promise((resolve,reject)=>{const r=indexedDB.open('buff-scan',1);r.onupgradeneeded=()=>r.result.createObjectStore('sessions',{keyPath:'id'});r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
 dbPromise.catch(()=>status('Device storage unavailable. Download your results before leaving.'));
 async function dbAction(mode,fn){const db=await dbPromise;return new Promise((resolve,reject)=>{const tx=db.transaction('sessions',mode),r=fn(tx.objectStore('sessions'));tx.oncomplete=()=>resolve(r.result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});}
-function status(message){$('status').textContent=message;}
+function status(message){$('status').textContent=message;$('cameraMessage').textContent=message;}
 function time(s){return `${Math.floor(s/60).toString().padStart(2,'0')}:${Math.floor(s%60).toString().padStart(2,'0')}`;}
 function name(key){return EXERCISES[key]||'Unclassified movement';}
 function clock(){return source==='upload'?$('camera').currentTime:(performance.now()-started)/1000;}
@@ -14,13 +14,13 @@ function view(id){for(const v of ['studio','history','result'])$(v).hidden=v!==i
 for(const b of document.querySelectorAll('[data-view]'))b.onclick=()=>{if(active||loading||finishing){status('Finish or cancel the current recording first.');return;}view(b.dataset.view);};
 function script(src){return new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=src;s.onload=resolve;s.onerror=()=>{s.remove();reject(Error('Model download failed. Check your connection and retry.'));};document.head.append(s);});}
 async function loadModels(){
- if(!model){status('Loading body-tracking AI…');const {FilesetResolver,PoseLandmarker}=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/vision_bundle.mjs');const files=await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/wasm');model=await PoseLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task'},runningMode:'VIDEO',numPoses:2,minPoseDetectionConfidence:.6,minTrackingConfidence:.6});}
- if(!workerPromise){$('classifierStatus').textContent='Downloading exercise AI. First use can take a few minutes; the browser caches model files.';workerPromise=new Promise((resolve,reject)=>{
+ if(!model){status('Loading body-tracking AI…');const {FilesetResolver,PoseLandmarker}=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21/vision_bundle.mjs');const files=await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21/wasm');model=await PoseLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task'},runningMode:'VIDEO',numPoses:2,minPoseDetectionConfidence:.6,minTrackingConfidence:.6});}
+ if(!workerPromise){$('classifierStatus').textContent='Downloading exercise AI. First use can take a few minutes; the browser caches model files.';status('Preparing exercise AI. First download can take a few minutes; keep this page open.');workerPromise=new Promise((resolve,reject)=>{
  worker=new Worker(new URL('./classifier-worker.js',import.meta.url),{type:'module'});
  const timeout=setTimeout(()=>{worker.terminate();workerPromise=null;reject(Error('Exercise AI took too long to load. Retry on a stable connection.'));},180000);
  worker.onerror=()=>{clearTimeout(timeout);workerBusy=false;workerReady=false;workerPromise=null;reject(Error('Exercise AI could not start in this browser. Try current Chrome or Safari.'));if(active)finishSet('Exercise model stopped; review the result.');};
  worker.onmessage=({data})=>{if(data.type==='ready'){clearTimeout(timeout);workerReady=true;$('classifierStatus').textContent='Exercise AI ready · runs locally';resolve();}
- else if(data.type==='progress')$('classifierStatus').textContent=`Loading exercise AI file: ${data.progress}% · no video upload`;
+ else if(data.type==='progress'){$('classifierStatus').textContent=`Loading exercise AI file: ${data.progress}% · no video upload`;if(loading)status(`Preparing exercise AI: ${data.progress}% of current file. Wait before lifting.`);}
  else if(data.type==='prediction'){workerBusy=false;if(active&&data.run===run)votes.add(data.predictions,data.t);}
  else if(data.type==='error'){clearTimeout(timeout);workerBusy=false;if(!workerReady){worker.terminate();workerPromise=null;reject(Error(data.message));}else{$('classifierStatus').textContent='Exercise reading failed. Continuing with existing evidence.';}}
  };worker.postMessage({type:'load'});
@@ -30,15 +30,16 @@ async function loadModels(){
 async function getOCR(){if(!ocrPromise)ocrPromise=(async()=>{if(!window.Tesseract)await script('https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/tesseract.min.js');ocrWorker=await Tesseract.createWorker('eng',1);return ocrWorker;})().catch(e=>{ocrPromise=null;throw e;});return ocrPromise;}
 function releaseCamera(){cancelAnimationFrame(raf);clearInterval(timer);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;$('camera').pause();$('camera').srcObject=null;wakeLock?.release().catch(()=>{});wakeLock=null;$('liveDot').classList.remove('on');$('stopSet').hidden=true;$('disconnect').hidden=true;}
 function controls(busy){$('enableCamera').disabled=busy;$('uploadTrigger').disabled=busy;$('cameraSelect').disabled=busy;$('qrOpen').disabled=busy;}
-async function cameraOn(){if(active||loading||finishing)return;loading=true;controls(true);view('studio');try{
- await loadModels();releaseCamera();source='camera';uploadedBlob=null;if(uploadUrl){URL.revokeObjectURL(uploadUrl);uploadUrl=null;}
+async function cameraOn(){if(active||loading||finishing)return;loading=true;const startupRun=++run;controls(true);view('studio');status('Opening camera. Allow access when your browser asks.');try{
+ releaseCamera();source='camera';uploadedBlob=null;if(uploadUrl){URL.revokeObjectURL(uploadUrl);uploadUrl=null;}
  if(!navigator.mediaDevices?.getUserMedia)throw Error('Camera requires HTTPS or localhost.');
  const device=$('cameraSelect').value;stream=await navigator.mediaDevices.getUserMedia({video:device?{deviceId:{exact:device},width:{ideal:1280},height:{ideal:720}}:{width:{ideal:1280},height:{ideal:720},facingMode:'user'},audio:false});
- const v=$('camera');v.removeAttribute('src');v.srcObject=stream;await v.play();
+ const v=$('camera');v.removeAttribute('src');v.muted=true;v.playsInline=true;v.srcObject=stream;await v.play();
+ $('cameraEmpty').hidden=true;$('cameraState').textContent='CAMERA ON · PREPARING';$('disconnect').hidden=false;status('Camera ready. Preparing AI; wait before starting your set.');
  const devices=await navigator.mediaDevices.enumerateDevices(),selected=stream.getVideoTracks()[0].getSettings().deviceId;
  $('cameraSelect').replaceChildren(...devices.filter(d=>d.kind==='videoinput').map((d,i)=>{const o=new Option(d.label||`Camera ${i+1}`,d.deviceId);o.selected=d.deviceId===selected;return o;}));
- await begin();
- }catch(e){active=false;releaseCamera();$('cameraEmpty').hidden=false;status(e.name==='NotAllowedError'?'Camera permission denied. Allow camera access, or upload a clip.':e.message);controls(false);}finally{loading=false;}}
+ await loadModels();if(startupRun!==run||!stream)return;await begin();
+ }catch(e){active=false;releaseCamera();$('cameraEmpty').hidden=false;$('cameraState').textContent='CAMERA OFF';status(e.name==='NotAllowedError'?'Camera access was blocked. Allow camera access in this site’s browser settings, then retry.':e.name==='NotFoundError'?'No camera found on this device. Try uploading a video.':e.name==='NotReadableError'?'Camera is busy. Close other apps using it, then retry.':`Startup failed: ${e.message}. Tap Open camera to retry.`);}finally{loading=false;if(!active)controls(false);}}
 async function begin(){
  engine=new AutoSet();votes=new ClassVotes();evidence=new WeightEvidence();chunks=[];bytes=0;recordingError=false;recorder=null;lastClassify=-10;lastOCR=-10;lastFrame=-1;latestPoints=null;run++;
  if(source==='camera'){
@@ -90,7 +91,7 @@ async function finishSet(reason='Finished manually.'){
  try{await dbAction('readwrite',s=>s.put(currentSession));}catch{alert('Device storage is unavailable or full. Download your recording and breakdown to keep them.');}
  chunks=[];finishing=false;showResult(currentSession);updateCount();status(reason);
 }
-async function cancel(){if(!active)return;active=false;run++;if(recorder?.state==='recording')await new Promise(resolve=>{recorder.addEventListener('stop',resolve,{once:true});recorder.stop();});releaseCamera();chunks=[];controls(false);$('cameraEmpty').hidden=false;$('cameraState').textContent='CAMERA OFF';status('Recording cancelled. No workout saved.');}
+async function cancel(){if(loading&&!active){run++;releaseCamera();$('cameraEmpty').hidden=false;$('cameraState').textContent='CAMERA OFF';status('Camera closed. Waiting for AI preparation to finish before retrying.');return;}if(!active)return;active=false;run++;if(recorder?.state==='recording')await new Promise(resolve=>{recorder.addEventListener('stop',resolve,{once:true});recorder.stop();});releaseCamera();chunks=[];controls(false);$('cameraEmpty').hidden=false;$('cameraState').textContent='CAMERA OFF';status('Recording cancelled. No workout saved.');}
 $('enableCamera').onclick=cameraOn;$('cameraSelect').onchange=()=>{};$('stopSet').onclick=()=>finishSet();$('disconnect').onclick=cancel;
 $('uploadTrigger').onclick=()=>$('uploadVideo').click();$('uploadVideo').onchange=async e=>{const file=e.target.files[0];if(!file||loading||active)return;loading=true;controls(true);try{
  if(file.size>100*1024*1024)throw Error('Use a clip smaller than 100 MB.');await loadModels();releaseCamera();source='upload';uploadedBlob=file;if(uploadUrl)URL.revokeObjectURL(uploadUrl);uploadUrl=URL.createObjectURL(file);const v=$('camera');v.src=uploadUrl;

@@ -40,3 +40,26 @@ const ids=[...markup.matchAll(/id="([^"]+)"/g)].map(m=>m[1]);
 assert.equal(ids.length,new Set(ids).size,'UI IDs are unique');
 for(const match of app.matchAll(/\$\('([^']+)'\)/g))assert.ok(ids.includes(match[1]),'Missing UI element: '+match[1]);
 console.log('Passed: automatic exercise lock, uncertainty, slow movement, set completion, repeated weight evidence, DOM references.');
+
+// Exercise camera startup with mocked browser hardware and a delayed model loader.
+import vm from 'node:vm';
+const cameraSource=app.slice(app.indexOf('async function cameraOn()'),app.indexOf('async function begin()'));
+async function startupCase({cancel=false,deny=false,modelFailure=false}={}){
+ const events=[];const elements=new Map();const el=id=>{if(!elements.has(id))elements.set(id,{value:'',hidden:false,textContent:'',removeAttribute(){},replaceChildren(){},async play(){events.push('preview');}});return elements.get(id);};
+ let ready;const models=new Promise(resolve=>ready=resolve);
+ const ctx={active:false,loading:false,finishing:false,run:0,stream:null,uploadedBlob:null,uploadUrl:null,source:'camera',$:el,
+ controls:busy=>events.push(busy?'disabled':'enabled'),view:()=>{},status:message=>events.push(message),
+ releaseCamera(){ctx.stream=null;events.push('released');},
+ navigator:{mediaDevices:{async getUserMedia(){events.push('permission');if(deny)throw Object.assign(new Error('denied'),{name:'NotAllowedError'});return {getVideoTracks:()=>[{getSettings:()=>({deviceId:'test'})}]};},async enumerateDevices(){return [];}}},
+ async loadModels(){events.push('models');await models;if(modelFailure)throw Error('model offline');},async begin(){ctx.active=true;events.push('recording');},URL,Option:class{}};
+ vm.createContext(ctx);vm.runInContext(cameraSource,ctx);const pending=ctx.cameraOn();await new Promise(resolve=>setImmediate(resolve));
+ if(!deny){assert.deepEqual(events.filter(x=>['permission','preview','models','recording'].includes(x)),['permission','preview','models'],'Camera opens before model loading finishes');if(cancel){ctx.run++;ctx.stream=null;}}
+ ready();await pending;
+ assert.equal(ctx.loading,false);
+ if(cancel||deny||modelFailure)assert.equal(events.includes('recording'),false);
+ else assert.equal(events.includes('recording'),true);
+ if(deny)assert.ok(events.some(x=>x.includes('Camera access was blocked')));
+ if(modelFailure)assert.ok(events.some(x=>x.includes('Startup failed')));
+}
+await startupCase();await startupCase({cancel:true});await startupCase({deny:true});await startupCase({modelFailure:true});
+console.log('Passed: immediate preview, delayed AI startup, cancellation, denied camera access and AI failure recovery.');
