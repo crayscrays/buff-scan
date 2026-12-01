@@ -9,3 +9,34 @@ const lost=new RepCounter('squat');let t=run(lost,[175,90]);lost.update(NaN,t+1)
 const side=new RepCounter('squat');t=run(side,[175,90]);run(side,[175],t,24);assert.equal(side.reps.length,0,'Side switch invalidates unfinished rep');
 assert.deepEqual(weightCandidates('20 kg 20 kg 12.5 lbs 2026'),[{value:20,unit:'kg'},{value:12.5,unit:'lb'}]);assert.deepEqual(weightCandidates('20 30 40'),[],'Unlabelled numbers are not weights');
 assert.equal(jointSample([], 'squat'),null);console.log('Passed: angles, full cycles, partials, tracking loss, side switches, weight label parsing, absent landmarks.');
+
+import {AutoSet,ClassVotes,WeightEvidence,PROMPTS,bodyFeatures} from './dist/auto-engine.mjs';
+import {readFile} from 'node:fs/promises';
+const votes=new ClassVotes();
+const prediction=key=>[{label:PROMPTS[key],score:.75},{label:PROMPTS.rest,score:.1}];
+assert.equal(votes.add(prediction('squat'),0),null);
+assert.equal(votes.add(prediction('squat'),3),'squat');
+assert.equal(votes.current(16),null,'Old visual evidence expires');
+assert.equal(votes.add([{label:PROMPTS.curl,score:.42},{label:PROMPTS.squat,score:.4}],17),null,'Ambiguous exercise stays unknown');
+const weights=new WeightEvidence();
+weights.add('20 kg',0);weights.add('20 kg',.2);assert.equal(weights.suggestion(),null,'Same moment cannot establish a label');
+weights.add('20 kg',4);assert.equal(weights.suggestion().value,20);
+weights.add('10 kg',8);weights.add('10 kg',12);assert.equal(weights.suggestion(),null,'Tied labels stay unknown');
+const ambiguous=new WeightEvidence();ambiguous.add('10 kg 20 kg',0);ambiguous.add('10 kg 20 kg',4);assert.equal(ambiguous.suggestion(),null);
+assert.equal(bodyFeatures([]),null);
+const auto=new AutoSet();let at=0;
+const features=knee=>({side:11,knee,elbow:175,upright:true,horizontal:false,elbowLow:false,elbowHigh:false,wristHigh:false});
+for(const value of [175,90,175,90,175])for(let j=0;j<10;j++){auto.update(features(value),at,'squat');at+=.05;}
+assert.equal(auto.exercise,'squat');assert.equal(auto.reps.length,2,'Initial establishing reps are retained');
+const unknown=new AutoSet();let ut=0;for(const value of [175,90,175,90,175])for(let j=0;j<10;j++){unknown.update(features(value),ut,null);ut+=.05;}
+assert.equal(unknown.exercise,null,'Pose cycles alone do not invent exercise recognition');
+// Each frame moves less than five degrees, but cumulative motion must keep the set alive.
+for(let j=0;j<130;j++){auto.update(features(175-j*.5),at,'squat');at+=.1;}
+assert.equal(auto.shouldFinish(at),false,'Slow continuous motion does not end a set');
+auto.update(features(110),at,'squat');assert.equal(auto.shouldFinish(at+11),true,'Rest ends the set');
+const markup=await readFile(new URL('./dist/index.html',import.meta.url),'utf8');
+const app=await readFile(new URL('./dist/app.js',import.meta.url),'utf8');
+const ids=[...markup.matchAll(/id="([^"]+)"/g)].map(m=>m[1]);
+assert.equal(ids.length,new Set(ids).size,'UI IDs are unique');
+for(const match of app.matchAll(/\$\('([^']+)'\)/g))assert.ok(ids.includes(match[1]),'Missing UI element: '+match[1]);
+console.log('Passed: automatic exercise lock, uncertainty, slow movement, set completion, repeated weight evidence, DOM references.');

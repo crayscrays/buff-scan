@@ -1,35 +1,71 @@
-# Buff Scan MVP
+# Buff Scan
 
-Static browser app. Serve `dist/` on HTTPS or localhost. No API keys or build step required.
+An experimental, free browser MVP: open the camera, exercise, then review your video and suggested workout breakdown. No API keys, paid inference service or build step.
 
-## Run on your Mac
+## Try it
 
-Open Terminal, change into this folder, then run:
+Serve the dist folder on HTTPS or localhost:
 
 ```sh
 python3 -m http.server 4173 --bind 127.0.0.1 --directory dist
 ```
 
-Open http://localhost:4173 in Chrome or Safari. Allow camera access. Internet is required to download the AI model on first use. Select Squat or Biceps curl, use a side view, enter/confirm weight, then Start set. Finish set opens the video and rep timeline. Press Ctrl+C in Terminal to stop the server.
+Open http://localhost:4173. Tap **Open camera & auto-record**, wait for the models, and allow camera access. Frame one person from the side with the whole body visible. Do at least two full reps. Once a set is recognized, ten seconds without detected movement ends recording. Finish now and Cancel are available. Review the video, rep timestamps and suggested weight; corrections are optional. Tap Record another set for the next recording.
 
-A phone cannot open your Mac's localhost URL. For phone testing, deploy `dist/` to an HTTPS static host. The QR still uses the scanning device's camera, not the Mac's.
+A phone cannot use the Mac's localhost URL. Serve dist on an HTTPS static host for phone access. A station QR opens the app on the scanning phone; browser permission and a tap are still required. It does not activate another device's webcam.
 
-## Implemented
-- MediaPipe Pose Landmarker inference on camera frames or uploaded video; supported exercise chosen by user: squat or biceps curl.
-- Visibility-gated joint angles, side selection, smoothing, full-cycle rep counting, timestamps, tracking-loss and multiple-person gating.
-- MediaRecorder video capture (no microphone), replay with rep markers, JSON export, local IndexedDB history and video downloads.
-- Experimental Tesseract OCR of a single visible kg/lb label, with explicit user confirmation.
-- Station QR deep link, generated in-browser.
+## What runs where
 
-## Boundaries
-- QR opens the scanning device's camera flow. It does NOT activate another computer's webcam. A networked station agent, pairing/authentication and backend session signaling are required for that.
-- No cross-device sync, gym member accounts, cloud video storage, automatic exercise classification, automatic set ending, barbell plate summing or selector-pin detection.
-- Video and metrics stay in the browser; clearing site data removes history. Model files, OCR resources, QR library and fonts download from external CDNs. No video frames are intentionally uploaded by this app.
-- Rep thresholds are prototype heuristics and need validation with labelled gym recordings across different bodies, camera angles and equipment. No accuracy claim or clinical form advice.
-- Uploaded videos are analysed at playback speed and limited to five minutes / 300 MB.
+Everything below runs on the user's device. Model files and libraries download from external hosts; the app does not send workout frames to an inference service.
 
-## Validation
-`node tests.mjs` exercises core rep-state and weight parsing logic. Live-camera accuracy and permission flows require a real camera test. Test on latest Chrome or Safari over HTTPS; recording codec support differs by browser.
+| Component | Job | Implementation |
+| --- | --- | --- |
+| Body tracking | Joint locations and visibility | MediaPipe Pose Landmarker Lite, tasks-vision 0.10.22 |
+| Exercise suggestion | Compare a person crop against exercise descriptions | Xenova/clip-vit-base-patch32, Transformers.js 3.8.1, q8 WASM worker |
+| Rep counting | Smooth angles, validate full cycles and reject tracking gaps | Custom JavaScript state machine |
+| Weight suggestion | Read repeated kg/lb labels near the hands | Tesseract.js 6.0.1 |
+| Recording and history | Video capture, replay, JSON export and local storage | MediaRecorder and IndexedDB |
 
-## Next hardware pilot
-Use one fixed camera, one station and one known machine. Collect consented test clips with manually labelled reps and load. Train/test a separate selector-pin or plate-label model; retain uncertainty rather than guessing. Add station pairing and private cross-device video delivery before marketing the complete QR-to-gym-webcam flow.
+CLIP revision: 6b7c523703ae26e39be4b03774966f8571c7f523. CLIP is a general pretrained image model, not a gym-specific temporal action model. Exercise decisions combine two consistent image predictions with pose cycles. Confidence thresholds are prototype heuristics, not calibrated accuracy probabilities.
+
+## Automatic flow
+
+1. Download/load pose and exercise models. First use can take minutes; browser model caching may reduce subsequent downloads.
+2. Record immediately after the camera opens, including setup and the initial reps. No exercise or weight selection is required.
+3. Detect one visible body, classify periodically, and count complete joint-angle cycles. Candidate exercises: squat, biceps curl, overhead shoulder press and push-up.
+4. Lock a supported exercise after consistent visual evidence and two recent completed reps. Unrecognized movement stays unclassified; this is not recognition of every gym exercise.
+5. OCR near alternating visible wrists. Require the same explicit kg/lb label in at least two separated observations; tied or ambiguous readings stay unknown.
+6. Finish after ten seconds without detected movement once a set is established, or at three minutes / approximately 100 MB. Uploaded single-set clips are processed at playback speed until their end.
+7. Save locally and show video, timestamps and an editable weight suggestion. Original weight evidence is retained when the user reviews the result.
+
+## Limits to understand
+
+- No real-workout accuracy benchmark yet. Synthetic state tests verify logic, not model accuracy or camera performance. Validate on target phones before relying on counts.
+- Large model downloads and CPU/WASM inference can be slow or memory-heavy on phones. The initial camera flow waits for both pose and exercise models. Internet is needed for model/CDN downloads; offline operation is not guaranteed.
+- Only one supported exercise per clip. Full body visibility is required even for upper-body exercises. Occlusion, multiple people, fast movement and camera angle can interrupt tracking. Tracking loss can lead to automatic completion after the idle timeout.
+- The video contains setup and rest; it is not trimmed to the set. Displayed recording duration includes both. The next set requires another tap.
+- The weight suggestion is a visible label, not verified total load. No plate summing, barbell mass inference, selector-pin tracking or per-dumbbell assumption. OCR only looks near hands, so distant plates/weight stacks can be missed.
+- Dominant crop colour is saved as supporting evidence only. Colours are NOT mapped to kilograms; gym-specific mapping and equipment segmentation would be needed.
+- No face identity, accounts, cloud storage, cross-device sync or remote gym-camera pairing.
+- Video stays in browser memory until completion and is then saved to IndexedDB. Closing/crashing the page can lose an ongoing recording. Backgrounding requests completion but mobile browsers may interrupt it. Clearing site data removes saved sessions; download recordings to keep them.
+- Models, OCR resources, QR library and fonts use third-party hosts. Free local inference does not promise unlimited free external hosting.
+
+## Validate
+
+```sh
+node tests.mjs
+node --check dist/app.js
+node --check dist/classifier-worker.js
+node --check dist/auto-engine.mjs
+```
+
+Tests cover complete/partial reps, side switches, tracking loss, exercise-vote expiry, uncertain labels, cumulative slow motion, idle completion and referenced UI elements. Real camera permissions, model loading, browser recording and mobile performance still require end-to-end testing.
+
+## Sources and licensing
+
+- [MediaPipe Pose Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker/web_js)
+- [CLIP ONNX model and MIT model card](https://huggingface.co/Xenova/clip-vit-base-patch32)
+- [Transformers.js, Apache-2.0](https://github.com/huggingface/transformers.js)
+- [Tesseract.js, Apache-2.0](https://github.com/naptha/tesseract.js)
+
+No training dataset is bundled. Third-party software and model terms remain their respective owners'.
