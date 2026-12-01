@@ -70,3 +70,5 @@ const cropped=Array.from({length:33},()=>({x:0,y:0,visibility:0}));
 for(const [i,x,y] of [[11,.4,.2],[13,.4,.4],[15,.4,.6],[23,.4,.7]])cropped[i]={x,y,visibility:.9};
 const upper=bodyFeatures(cropped,640,480);assert.ok(upper.upperVisible);assert.equal(upper.lowerVisible,false);assert.ok(Number.isFinite(upper.elbow));assert.ok(Number.isNaN(upper.knee));
 console.log('Passed: four pose templates, stationary rejection and upper-body-only tracking.');
+
+const moderateCurl=new RepCounter('curl');run(moderateCurl,[170,80,170,80,170]);assert.equal(moderateCurl.reps.length,2,'Curls need a meaningful bend, not an extreme closed angle');const smallCurl=new RepCounter('curl');run(smallCurl,[170,120,170]);assert.equal(smallCurl.reps.length,0,'Small elbow bends do not count');
