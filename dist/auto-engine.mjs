@@ -28,6 +28,8 @@ export function bodyFeatures(points,w=1,h=1,preferred=null){
  hip:chosen.lower>=.5?angle(s,hip,knee):NaN,
  shoulder:chosen.upper>=.5?angle(hip,s,e):NaN,
  lateralAngle:(leftRaise+rightRaise)/2,
+ armDifference:bothArms?Math.abs(leftRaise-rightRaise):NaN,
+ torsoLean:Math.atan2(s.x-hip.x,hip.y-s.y)*180/Math.PI,
  lateralReady:bothArms&&armsStraight&&Math.abs(leftRaise-rightRaise)<25&&Math.abs(points[11].x-points[12].x)*w/torso>.45,
  elbow:chosen.upper>=.5?angle(s,e,wr):NaN,knee:chosen.lower>=.5?angle(hip,knee,ankle):NaN,
  upright:Math.abs(s.x-hip.x)<Math.abs(s.y-hip.y)*1.8,
@@ -72,6 +74,7 @@ export class AutoSet {
 
  return this.exercise;
  }
+ get attempts(){return this.exercise?this.counters[this.exercise].attempts.filter(a=>a.start>=(this.startedAt??0)):[];}
  get reps(){return this.exercise?this.counters[this.exercise].reps:[];}
  shouldFinish(t){return !!this.exercise&&t-Math.max(this.lastRep??t,this.lastMovement??t)>=10;}
 }

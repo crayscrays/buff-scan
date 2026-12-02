@@ -6,3 +6,7 @@ node_modules/
 .openai/
 *.zip
 *.tar.gz
+
+training/data/
+training/*baseline*.json
+buff-scan-training*.json

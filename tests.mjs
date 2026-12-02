@@ -108,3 +108,50 @@ assert.equal(Object.keys(PATTERNS).length,7);assert.equal(Object.keys(EXERCISES)
 assert.ok(app.includes('Object.entries(PATTERNS)'),'Guide driven by detector catalog');
 assert.ok(app.includes('Object.entries(EXERCISES)'),'Review options include all patterns');
 console.log('Passed: new patterns from landmarks, partial/stationary rejection, missing arms, row/curl separation, knee gating, interrupted cycles and catalog UI.');
+
+
+import {Workout,formAssessment,calorieEstimate,summary} from './dist/workout.mjs';
+import {featureVector,trainBaseline,makeSample} from './dist/training.mjs';
+const partialAttempt=new RepCounter('curl');run(partialAttempt,[170,115,170]);assert.equal(partialAttempt.reps.length,0);assert.equal(partialAttempt.attempts[0].quality,'partial');
+const interrupted=new RepCounter('curl');let it=run(interrupted,[170,80]);interrupted.update(NaN,it+1);assert.equal(interrupted.reps.length,0);assert.equal(interrupted.attempts[0].quality,'uncertain');
+const work=new Workout();let wt=0;
+function addCurls(){for(const elbow of [170,80,170,80,170])for(let n=0;n<20;n++){work.update({side:11,elbow,knee:NaN,upperVisible:true,lowerVisible:false,upright:true,horizontal:false,elbowLow:true},wt);wt+=.05;}}
+addCurls();assert.equal(work.current.exercise,'curl');assert.equal(work.reps.length,2);wt+=11;work.tick(wt);assert.equal(work.sets.length,1);assert.equal(work.current.exercise,null);
+addCurls();work.finish(wt);assert.equal(work.sets.length,2);assert.equal(work.reps.length,4);assert.equal(summary(work.sets).full,4);
+const stable=Array.from({length:21},(_,i)=>({t:i*.1,features:{torsoLean:0,shoulder:10,elbow:100,knee:null,hip:null,lateralAngle:null,armDifference:0}}));
+const fullRep={start:0,end:2,duration:2,quality:'full'};
+assert.equal(formAssessment(stable,'curl',fullRep).status,'no-flags');
+const swaying=stable.map((s,i)=>({...s,features:{...s.features,torsoLean:i*2}}));
+assert.equal(formAssessment(swaying,'curl',fullRep).status,'review');
+assert.equal(formAssessment(stable,'squat',fullRep).status,'not-assessable','No unsupported form claims');
+assert.equal(formAssessment(stable.map(s=>({...s,features:null})),'curl',fullRep).status,'not-assessable');
+assert.equal(calorieEstimate(work.sets,null),null);assert.equal(calorieEstimate([],66),null);
+const estimate=calorieEstimate([{reps:[{duration:60}]}],60);assert.equal(estimate.low,3.15);assert.equal(estimate.high,6.825);assert.equal(estimate.seconds,60);
+assert.equal(featureVector(stable).length,24);
+assert.throws(()=>featureVector(stable.map(s=>({...s,features:null}))),/Too little/);
+const training=[];
+for(const group of ['a','b','c'])for(const label of ['curl','idle'])for(let n=0;n<2;n++)training.push({schema:'buff-scan-training-v1',id:group+label+n,sessionId:group+label+n,start:0,end:2,group,label,vector:Array(24).fill(label==='curl'?1:0)});
+const fitted=trainBaseline(training,'c');assert.equal(fitted.report.accuracy,1);assert.deepEqual(fitted.report.trainingGroups,['a','b']);assert.equal(fitted.report.testClips,4);assert.equal(fitted.model.installed,false);
+assert.throws(()=>trainBaseline(training.filter(s=>s.group!=='b'),'c'),/three participants/);
+assert.throws(()=>trainBaseline([...training,{...training[0],id:'overlap'}],'c'),/Overlapping/);
+assert.throws(()=>trainBaseline(training.filter(s=>s.label!=='idle'),'c'),/two labels/);
+assert.throws(()=>makeSample({session:{duration:2,poseSamples:stable},start:0,end:2,label:'curl',group:'',source:'own-consented'}),/participant/);
+console.log('Passed: automatic multiple sets, partial and uncertain attempts, scoped form flags, calorie inputs, training features and person-held-out evaluation.');
+
+
+// Exercise result rendering and per-set editing with a minimal DOM.
+function fakeElement(){return {children:[],value:'',textContent:'',hidden:false,disabled:false,append(...x){this.children.push(...x);},replaceChildren(...x){this.children=x;},removeAttribute(){},load(){},play(){return Promise.resolve();}};}
+const uiElements=new Map();const ui=id=>{if(!uiElements.has(id))uiElements.set(id,fakeElement());return uiElements.get(id);};
+const resultCtx={document:{createElement:fakeElement},$:ui,summary,calorieEstimate,selectedSetIndex:0,currentSession:null,replayUrl:null,
+ view(){},name:k=>k,time:s=>String(Math.round(s)),URL:{createObjectURL:()=>'',revokeObjectURL(){}},EXERCISES,
+ async dbAction(mode,fn){return fn({put:()=>{}});},alert:m=>{throw Error(m);},setTimeout(){}};
+vm.createContext(resultCtx);
+vm.runInContext(app.slice(app.indexOf('function stat('),app.indexOf('function download(')),resultCtx);
+const uiSession={id:'test',date:'2026-12-02',duration:40,exercise:'mixed',source:'camera',blob:null,reps:[],sets:[
+ {exercise:'curl',start:0,end:2,reps:[{...fullRep}],attempts:[{...fullRep,form:{status:'no-flags',flags:[],checks:['Torso steadiness']}}],weight:10,unit:'kg',weightBasis:'unconfirmed',reviewedCount:null},
+ {exercise:'squat',start:15,end:17,reps:[{...fullRep,start:15,end:17}],attempts:[{...fullRep,start:15,end:17}],weight:null,unit:'kg',weightBasis:'unconfirmed',reviewedCount:null}]};
+resultCtx.showResult(uiSession);assert.equal(ui('setList').children.length,2);assert.equal(ui('reviewExercise').value,'curl');
+ui('setList').children[1].onclick();assert.equal(ui('reviewExercise').value,'squat');assert.equal(ui('reviewWeight').value,'');
+ui('correctedReps').value='3';ui('reviewWeight').value='20';ui('reviewExercise').value='row';ui('reviewUnit').value='kg';ui('reviewBasis').value='total-load';ui('bodyKg').value='60';
+await ui('saveCorrection').onclick();assert.equal(uiSession.sets[1].reviewedCount,3);assert.equal(uiSession.sets[1].weight,20);assert.equal(uiSession.sets[0].weight,10);assert.equal(uiSession.sets[1].attempts[0].form.status,'not-assessable');
+console.log('Passed: multi-set review renders and corrections apply to the selected set only.');

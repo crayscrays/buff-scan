@@ -6,3 +6,5 @@
 .camera-finish{position:absolute;right:16px;bottom:48px;z-index:6;width:auto;padding:10px 16px}
 
 .exercise-guide{margin-top:24px;padding:22px;background:#fff;border:1px solid var(--line);border-radius:12px}.exercise-guide>p{color:#68745e;font-size:12px}#exerciseGuide{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}.exercise-card{padding:16px;border:1px solid var(--line);border-radius:9px;background:#fbfcf9}.exercise-card h3{margin:0 0 8px;font-size:15px}.exercise-card p{font-size:12px}.exercise-card strong{display:block;font-size:12px;color:#425a28}.exercise-card .field-note{margin-bottom:0;font-size:11px}@media(max-width:400px){#exerciseGuide{grid-template-columns:1fr}.exercise-guide{padding:16px}}
+
+.exercise-guide label{margin-top:14px}.exercise-guide summary{cursor:pointer;font-weight:600}.exercise-guide a{color:#426923}#trainingStatus,#trainingNotice{font-size:12px;line-height:1.6}#setList .outline{text-align:left}#repTimeline button{max-width:100%;text-align:left}#repTimeline small{white-space:normal;line-height:1.5}

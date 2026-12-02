@@ -4,7 +4,7 @@ Open the camera, wait for the skeleton, then exercise. MediaPipe Pose Landmarker
 
 ## Test
 
-Serve dist on HTTPS or localhost. Railway uses the root Staticfile and Caddyfile. Tap Open camera, allow access, and wait for RECORDING. Keep one person in frame. Use a side view except for lateral raises, which require a front view with both arms visible. Show shoulders and hips plus the moving arms or legs. Joint dots and lines show what the camera sees. Live elbow/knee angles and candidate cycle counts explain progress. Two complete cycles lock a movement; ten seconds without movement after recognition ends the set. Finish & review and Cancel remain available. The supported-exercise guide below the camera lists every pattern and its requirements.
+Serve dist on HTTPS or localhost. Railway uses the root Staticfile and Caddyfile. Tap Open camera, allow access, and wait for RECORDING. Keep one person in frame. Use a side view except for lateral raises, which require a front view with both arms visible. Show shoulders and hips plus the moving arms or legs. Joint dots and lines show what the camera sees. Live elbow/knee angles and candidate cycle counts explain progress. Two complete cycles lock a movement; ten seconds without detected movement after recognition separates sets while recording continues. Finish & review and Cancel remain available. The supported-exercise guide below the camera lists every pattern and its requirements.
 
 ## What works
 
@@ -13,11 +13,11 @@ Serve dist on HTTPS or localhost. Railway uses the root Staticfile and Caddyfile
 - Upper-body tracking works without visible ankles. Squats require visible hip, knee and ankle joints.
 - Optional automatic Tesseract OCR near the hands suggests repeated explicit kg/lb labels. It loads separately and does not block pose tracking. Weight can be edited after recording.
 - Local video recording, replay, rep timestamps, editable review, downloads and IndexedDB history.
-- Three-minute / roughly 100 MB recording cap. One exercise per clip. QR opens this app on the scanning device.
+- Three-minute / roughly 100 MB recording cap. Multiple sets per clip; rest at least ten seconds before switching exercises. QR opens this app on the scanning device.
 
 ## Limitations
 
-These are heuristic movement templates, not a trained universal exercise recognizer. Similar movements can be confused; unsupported movements, partial reps and occlusion may be missed. No accuracy benchmark or form assessment. Camera placement is important: side view for most patterns, front view for lateral raises. Hip hinges are a broad pattern, not a specific deadlift or good-morning identification. Bent-over rows require visible legs and a held hip hinge; seated rows are not supported. A camera skeleton alone does not prove the exercise or weight. Multiple people pause counting. Recording includes setup/rest; each next set needs a tap. Browser data can be cleared; download important recordings.
+These are heuristic movement templates, not a trained universal exercise recognizer. Similar movements can be confused; unsupported movements, partial reps and occlusion may be missed. No real-world accuracy benchmark. Limited heuristic form observations are available for curls, shoulder presses and lateral raises; other movements remain not assessed. Camera placement is important: side view for most patterns, front view for lateral raises. Hip hinges are a broad pattern, not a specific deadlift or good-morning identification. Bent-over rows require visible legs and a held hip hinge; seated rows are not supported. A camera skeleton alone does not prove the exercise or weight. Multiple people pause counting. Recording includes setup/rest; sets continue automatically within the clip limit. Start a new clip to continue beyond the limit. Browser data can be cleared; download important recordings.
 
 Pose model/WASM and OCR resources still require downloads. No paid inference APIs. Frames are processed on the device, not sent to Railway. Weight labels are not verified total loads; no plate summing, selector-pin detection or colour-to-weight inference. No remote webcam activation or cloud video sync.
 
@@ -47,3 +47,12 @@ The single catalog in dist/auto-engine.mjs drives the detector names, on-page gu
 | Lateral raise (new, experimental) | Front, both arms | Shoulder <25°, >75°, <25°; elbows nearly straight |
 | Bent-over row (new, experimental) | Side, legs visible | Elbow >150°, <100°, >150°; hip <140°, knee >145° |
 | Hip hinge (new, experimental) | Side, legs visible | Hip >165°, <125°, >165°; knee >150° |
+
+## Workout and training flow
+
+- Each recording groups sets separated by 10 seconds without detected movement. Tracking loss can also split sets; inspect the video. No exercise selection is required before recording.
+- Results show each set, full-range reps, partial attempts, uncertain attempts and per-set editable weight-label suggestions. The same video supplies replay timestamps. Automatic set detection still requires two full cycles. Partial-only or unsupported exercise clips may remain unclassified.
+- Form labels are “no flags observed”, “review”, or “not assessable”. They do not certify perfect or safe technique. Current checks: torso steadiness for curls/presses/lateral raises, curl upper-arm position, and lateral-raise symmetry. A single camera cannot measure every form fault.
+- Optional body weight is entered only after recording for an estimated gross calorie range over counted movement time. Uses 3–6.5 MET from https://pacompendium.com/conditioning-exercise/; rest and untracked movement excluded. Not a measured burn, not total workout energy, and no intensity inference from load. Body weight is never guessed from the camera.
+- “Teach Buff Scan” lets the user label intervals and save joint features locally, export examples, and train an experimental nearest-centroid exercise classifier with participant-held-out evaluation. It does not learn form or count reps. No trained model is automatically installed.
+- MM-Fit source import/preparation commands and attribution are in [training/README.md](training/README.md). The exact licensed release is checked at download. Actual MM-Fit data download was blocked by DNS access in this environment; no dataset-trained accuracy or integration is claimed.
