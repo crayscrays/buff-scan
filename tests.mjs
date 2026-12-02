@@ -72,3 +72,39 @@ const upper=bodyFeatures(cropped,640,480);assert.ok(upper.upperVisible);assert.e
 console.log('Passed: four pose templates, stationary rejection and upper-body-only tracking.');
 
 const moderateCurl=new RepCounter('curl');run(moderateCurl,[170,80,170,80,170]);assert.equal(moderateCurl.reps.length,2,'Curls need a meaningful bend, not an extreme closed angle');const smallCurl=new RepCounter('curl');run(smallCurl,[170,120,170]);assert.equal(smallCurl.reps.length,0,'Small elbow bends do not count');
+
+
+// Feed synthetic camera landmarks through extraction and all competing counters.
+import {PATTERNS,EXERCISES,eligible} from './dist/auto-engine.mjs';
+function landmarks(coords){const p=Array.from({length:33},()=>({x:0,y:0,visibility:0}));for(const [i,x,y] of coords)p[i]={x,y,visibility:.95};return p;}
+function lateralPose(a){
+ const r=a*Math.PI/180,dx=.20*Math.sin(r),dy=.20*Math.cos(r);
+ return landmarks([[11,.4,.2],[12,.6,.2],[23,.4,.6],[24,.6,.6],
+ [13,.4-dx,.2+dy],[15,.4-1.8*dx,.2+1.8*dy],[14,.6+dx,.2+dy],[16,.6+1.8*dx,.2+1.8*dy]]);
+}
+function rowPose(bent){return landmarks([[11,.3,.3],[13,.3,.48],[15,bent?.47:.3,bent?.48:.66],[23,.55,.5],[25,.55,.75],[27,.55,.98]]);}
+function hingePose(bent){return landmarks([[11,bent?.22:.55,bent?.5:.15],[23,.55,.5],[25,.55,.75],[27,.55,.98]]);}
+function fromPoses(poses){const set=new AutoSet();let t=0;for(const p of poses)for(let n=0;n<20;n++){set.update(bodyFeatures(p,640,480,set.side),t);t+=.05;}return set;}
+for(const [key,poses] of [
+ ['lateral',[0,90,0,90,0].map(lateralPose)],
+ ['row',[false,true,false,true,false].map(rowPose)],
+ ['hinge',[false,true,false,true,false].map(hingePose)]
+]){
+ const set=fromPoses(poses);assert.equal(set.exercise,key,key+' recognized from landmarks');assert.equal(set.reps.length,2,key+' retains both reps');
+}
+assert.equal(fromPoses([0,45,0,45,0].map(lateralPose)).exercise,null,'Partial raises rejected');
+assert.equal(fromPoses([0,0,0,0,0].map(lateralPose)).exercise,null,'Stationary arms rejected');
+const obscured=lateralPose(90);obscured[16].visibility=.1;
+assert.equal(eligible(bodyFeatures(obscured,640,480),'lateral'),false,'Both arms required for lateral raise');
+const bentRow=bodyFeatures(rowPose(true),640,480);
+assert.equal(eligible(bentRow,'curl'),false,'Rows cannot qualify as standing curls');
+assert.equal(eligible(bentRow,'pushup'),false,'Hip hinge excludes pushups');
+assert.equal(eligible({...bentRow,knee:100},'row'),false,'Deep knee bend excluded from row');
+assert.equal(eligible({...bentRow,knee:100},'hinge'),false,'Deep knee bend excluded from hinge');
+for(const key of ['row','hinge','lateral']){
+ const c=new RepCounter('press',PATTERNS[key]);let tm=run(c,[175,40]);c.update(NaN,tm+1);run(c,[175],tm+2);assert.equal(c.reps.length,0,key+' interrupted rep rejected');
+}
+assert.equal(Object.keys(PATTERNS).length,7);assert.equal(Object.keys(EXERCISES).length,8);
+assert.ok(app.includes('Object.entries(PATTERNS)'),'Guide driven by detector catalog');
+assert.ok(app.includes('Object.entries(EXERCISES)'),'Review options include all patterns');
+console.log('Passed: new patterns from landmarks, partial/stationary rejection, missing arms, row/curl separation, knee gating, interrupted cycles and catalog UI.');

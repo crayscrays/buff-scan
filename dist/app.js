@@ -1,5 +1,16 @@
-import {EXERCISES,AutoSet,WeightEvidence,bodyFeatures,dominantColor} from './auto-engine.mjs';
+import {PATTERNS,EXERCISES,AutoSet,WeightEvidence,bodyFeatures,dominantColor} from './auto-engine.mjs';
 const $=id=>document.getElementById(id);
+// One catalog drives recognition names, the guide and post-session corrections.
+for(const [key,pattern] of Object.entries(PATTERNS)){
+ const card=document.createElement('article');card.className='exercise-card';
+ const title=document.createElement('h3');title.textContent=pattern.name;
+ const position=document.createElement('p');position.textContent=pattern.view;
+ const cycle=document.createElement('strong');cycle.textContent=pattern.cycle;
+ const note=document.createElement('p');note.className='field-note';note.textContent=pattern.note;
+ card.append(title,position,cycle,note);$('exerciseGuide').append(card);
+}
+$('reviewExercise').replaceChildren(...Object.entries(EXERCISES).map(([key,label])=>new Option(label,key)));
+
 let model,stream,recorder,chunks=[],active=false,finishing=false,source='camera',uploadedBlob,uploadUrl,lastFrame=-1,started=0,raf,currentSession,replayUrl;
 let engine,evidence,ocrWorker,ocrPromise,ocrBusy=false,ocrUnavailable=false;
 let run=0,lastOCR=-10,lastPoseTick=0,latestPoints=null,timer,wakeLock,recordingError=false,loading=false,bytes=0;
@@ -66,7 +77,7 @@ function loop(){if(!active)return;const v=$('camera'),now=performance.now();if(v
  $('trackingStatus').textContent=result.landmarks.length>1?'Multiple people · counting paused':f?'Body visible · tracking':'No usable joints · show shoulders and hips, plus the moving arms or legs';
  $('angleValue').textContent=f?`Elbow ${Number.isFinite(f.elbow)?Math.round(f.elbow)+'°':'—'} · Knee ${Number.isFinite(f.knee)?Math.round(f.knee)+'°':'—'}`:'No joint angles';
  if(points&&f){scanWeight(points,t);}
- const reps=engine.reps;$('repCount').textContent=reps.length;$('detectedExercise').textContent=engine.exercise?name(engine.exercise):'Comparing joint movement…';$('classifierStatus').textContent=engine.exercise?'Matched repeated joint-angle cycles':Object.entries(engine.counters).map(([key,c])=>`${name(key)}: ${c.reps.filter(r=>t-r.end<20).length}/2`).join(' · ');$('cameraMessage').textContent=!f?$('trackingStatus').textContent:engine.exercise?`${name(engine.exercise)} · ${reps.length} reps`:'Recording · skeleton tracked. Straighten, bend, then straighten your arm. Finish & review saves even unmatched movement.';$('phaseLabel').textContent=engine.exercise?'Full reps detected':'Two full reps establish a set';$('tempo').textContent=reps.length?`${(reps.reduce((s,r)=>s+r.duration,0)/reps.length).toFixed(1)}s`:'—';
+ const reps=engine.reps;$('repCount').textContent=reps.length;$('detectedExercise').textContent=engine.exercise?name(engine.exercise):'Comparing joint movement…';$('classifierStatus').textContent=engine.exercise?'Matched repeated joint-angle cycles':Object.entries(engine.counters).map(([key,c])=>`${name(key)}: ${c.reps.filter(r=>t-r.end<20).length}/2`).join(' · ');$('cameraMessage').textContent=!f?$('trackingStatus').textContent:engine.exercise?`${name(engine.exercise)} · ${reps.length} reps`:'Recording · skeleton tracked. Do two complete cycles. See the supported-exercise guide below. Finish & review saves even unmatched movement.';$('phaseLabel').textContent=engine.exercise?'Full reps detected':'Two full reps establish a set';$('tempo').textContent=reps.length?`${(reps.reduce((s,r)=>s+r.duration,0)/reps.length).toFixed(1)}s`:'—';
  if(engine.exercise){$('cameraState').textContent='RECORDING · SET DETECTED';if(engine.shouldFinish(t)&&source==='camera')finishSet('Set finished after 10 seconds without lifting.');}
  }catch(e){finishSet(`Tracking stopped: ${e.message}`);return;}}
  if(active)raf=requestAnimationFrame(loop);
@@ -76,7 +87,7 @@ async function finishSet(reason='Finished manually.'){
  if(recorder?.state==='recording')await new Promise(resolve=>{recorder.addEventListener('stop',resolve,{once:true});recorder.stop();});
  if(source==='camera'&&!recordingError&&chunks.length)blob=new Blob(chunks,{type:recorder.mimeType});
  releaseCamera();controls(false);$('stopSet').disabled=false;
- currentSession={id:crypto.randomUUID(),date:new Date().toISOString(),exercise:setEngine.exercise||'unknown',weight:weight?.value??null,unit:weight?.unit||'kg',weightSource:weight?'visible-label':'unknown',weightBasis:'unconfirmed',weightEvidence:weight,reviewedCount:null,duration,reps:setEngine.reps,blob,source,reason,recognition:'Pose joint movement templates v1'};
+ currentSession={id:crypto.randomUUID(),date:new Date().toISOString(),exercise:setEngine.exercise||'unknown',weight:weight?.value??null,unit:weight?.unit||'kg',weightSource:weight?'visible-label':'unknown',weightBasis:'unconfirmed',weightEvidence:weight,reviewedCount:null,duration,reps:setEngine.reps,blob,source,reason,recognition:'Pose joint movement templates v2'};
  try{await dbAction('readwrite',s=>s.put(currentSession));}catch{alert('Device storage is unavailable or full. Download your recording and breakdown to keep them.');}
  chunks=[];finishing=false;showResult(currentSession);updateCount();status(reason);
 }

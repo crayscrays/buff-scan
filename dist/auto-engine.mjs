@@ -1,5 +1,14 @@
 import {angle, RepCounter, weightCandidates} from './engine.mjs';
-export const EXERCISES = {squat:'Squat',curl:'Biceps curl',press:'Shoulder press',pushup:'Push-up',unknown:'Unclassified movement'};
+export const PATTERNS = {
+ squat:{name:'Squat',view:'Side view · shoulders to ankles',cycle:'Stand → bend knees → stand',note:'Knee angle above 160° → below 105° → above 160°. Lunges are not separately identified.'},
+ curl:{name:'Biceps curl',view:'Side or slight diagonal · shoulders, hips and working arm',cycle:'Arm down → curl up → arm down',note:'Elbow angle above 145° → below 95° → above 145°. Keep the upper arm beside your torso.'},
+ press:{name:'Shoulder press',view:'Side or slight diagonal · hips and arms fully visible',cycle:'Arms overhead → lower → press overhead',note:'Elbow angle above 160° → below 95° → above 160°. Start overhead; keep elbows near shoulder height.'},
+ pushup:{name:'Push-up',view:'Side view · torso and working arm',cycle:'Top → lower → push up',note:'Horizontal torso; elbow angle above 160° → below 95° → above 160°.'},
+ lateral:{name:'Lateral raise',view:'Front view · both arms and hips visible',cycle:'Arms beside hips → raise sideways → lower',note:'NEW · Experimental. Both arms move together, elbows nearly straight. Shoulder angle below 25° → above 75° → below 25°.',low:105,high:155},
+ row:{name:'Bent-over row',view:'Side view · shoulders, working arm, hips, knees and ankles',cycle:'Arms hanging → pull → lower',note:'NEW · Experimental. Hold a hip hinge with nearly straight knees. Elbow angle above 150° → below 100° → above 150°.',low:100,high:150},
+ hinge:{name:'Hip hinge',view:'Side view · shoulders, hips, knees and ankles',cycle:'Stand → hinge forward → stand',note:'NEW · Experimental. Hip angle above 165° → below 125° → above 165°, knees nearly straight. Does not distinguish deadlifts from good mornings.',low:125,high:165}
+};
+export const EXERCISES = {...Object.fromEntries(Object.entries(PATTERNS).map(([key,p])=>[key,p.name])),unknown:'Unclassified movement'};
 export function bodyFeatures(points,w=1,h=1,preferred=null){
  if(!points?.length)return null;
  const sides=[[11,13,15,23,25,27],[12,14,16,24,26,28]];
@@ -10,7 +19,16 @@ export function bodyFeatures(points,w=1,h=1,preferred=null){
  if(!chosen)return null;
  const p=chosen.ids.map(i=>({x:(points[i]?.x??0)*w,y:(points[i]?.y??0)*h}));const [s,e,wr,hip,knee,ankle]=p;
  const torso=Math.hypot(s.x-hip.x,s.y-hip.y);if(torso<1)return null;
+ const scaled=i=>({x:points[i].x*w,y:points[i].y*h});
+ const bothArms=visibility([11,12,13,14,15,16,23,24])>=.5;
+ const leftRaise=bothArms?angle(scaled(23),scaled(11),scaled(13)):NaN;
+ const rightRaise=bothArms?angle(scaled(24),scaled(12),scaled(14)):NaN;
+ const armsStraight=bothArms&&angle(scaled(11),scaled(13),scaled(15))>145&&angle(scaled(12),scaled(14),scaled(16))>145;
  return {side:chosen.ids[0],upperVisible:chosen.upper>=.5,lowerVisible:chosen.lower>=.5,
+ hip:chosen.lower>=.5?angle(s,hip,knee):NaN,
+ shoulder:chosen.upper>=.5?angle(hip,s,e):NaN,
+ lateralAngle:(leftRaise+rightRaise)/2,
+ lateralReady:bothArms&&armsStraight&&Math.abs(leftRaise-rightRaise)<25&&Math.abs(points[11].x-points[12].x)*w/torso>.45,
  elbow:chosen.upper>=.5?angle(s,e,wr):NaN,knee:chosen.lower>=.5?angle(hip,knee,ankle):NaN,
  upright:Math.abs(s.x-hip.x)<Math.abs(s.y-hip.y)*1.8,
  horizontal:Math.abs(s.y-hip.y)<Math.abs(s.x-hip.x)*.65,
@@ -18,14 +36,31 @@ export function bodyFeatures(points,w=1,h=1,preferred=null){
  elbowHigh:e.y<=s.y+torso*.2,wristBelow:wr.y>s.y,
  points:p,torso};
 }
-export function eligible(f,key){if(!f)return false;return key==='squat'?f.lowerVisible!==false&&f.upright:key==='curl'?f.upperVisible!==false&&f.upright&&f.elbowLow:key==='press'?f.upperVisible!==false&&f.upright&&f.elbowHigh&&f.wristHigh:key==='pushup'?f.upperVisible!==false&&f.horizontal&&f.wristBelow:false;}
+export function eligible(f,key){
+ if(!f)return false;
+ const upper=f.upperVisible!==false, lower=f.lowerVisible!==false;
+ const hinged=Number.isFinite(f.hip)&&f.hip<140;
+ switch(key){
+ case 'squat':return lower&&f.upright;
+ case 'curl':return upper&&f.upright&&f.elbowLow&&!hinged;
+ case 'press':return upper&&f.upright&&f.elbowHigh&&f.wristHigh&&!hinged;
+ case 'pushup':return upper&&f.horizontal&&f.wristBelow&&!hinged;
+ case 'lateral':return upper&&f.upright&&f.lateralReady&&!hinged;
+ case 'row':return upper&&lower&&hinged&&f.knee>145;
+ case 'hinge':return lower&&f.knee>150&&Number.isFinite(f.hip);
+ default:return false;
+ }
+}
+export function movementValue(f,key){
+ return key==='squat'?f?.knee:key==='hinge'?f?.hip:key==='lateral'?180-f?.lateralAngle:f?.elbow;
+}
 
 export class AutoSet {
- constructor(){this.counters=Object.fromEntries(Object.keys(EXERCISES).filter(k=>k!=='unknown').map(k=>[k,new RepCounter(k==='squat'?'squat':k==='curl'?'curl':'press')]));this.exercise=null;this.lastRep=null;this.lastMovement=null;this.lastValue=null;this.side=null;this.startedAt=null;}
+ constructor(){this.counters=Object.fromEntries(Object.entries(PATTERNS).map(([k,p])=>[k,new RepCounter(k==='squat'?'squat':k==='curl'?'curl':'press',p)]));this.exercise=null;this.lastRep=null;this.lastMovement=null;this.lastValue=null;this.side=null;this.startedAt=null;}
  update(f,t){
  if(f)this.side=f.side;
  for(const [key,c] of Object.entries(this.counters)){
- const valid=eligible(f,key);const value=key==='squat'?f?.knee:f?.elbow;
+ const valid=eligible(f,key);const value=movementValue(f,key);
  const rep=c.update(valid?value:NaN,t,f?.side??0);
  if(this.exercise===key){if(valid&&(this.lastValue===null||Math.abs(value-this.lastValue)>5)){this.lastMovement=t;this.lastValue=value;}if(rep)this.lastRep=t;}
  }
