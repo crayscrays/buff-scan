@@ -56,3 +56,15 @@ The single catalog in dist/auto-engine.mjs drives the detector names, on-page gu
 - Optional body weight is entered only after recording for an estimated gross calorie range over counted movement time. Uses 3–6.5 MET from https://pacompendium.com/conditioning-exercise/; rest and untracked movement excluded. Not a measured burn, not total workout energy, and no intensity inference from load. Body weight is never guessed from the camera.
 - “Teach Buff Scan” lets the user label intervals and save joint features locally, export examples, and train an experimental nearest-centroid exercise classifier with participant-held-out evaluation. It does not learn form or count reps. No trained model is automatically installed.
 - MM-Fit source import/preparation commands and attribution are in [training/README.md](training/README.md). The exact licensed release is checked at download. Actual MM-Fit data download was blocked by DNS access in this environment; no dataset-trained accuracy or integration is claimed.
+
+## Mobile interface and exports
+
+The main screen has a single Start workout CTA. Recording reveals exercise, current-set reps, set count, per-set weight suggestions, estimated calories and a limited form grade. Optional body weight is remembered only on this device; calories remain unavailable without it.
+
+Form grades summarise available camera heuristics: Excellent = no assessed attempts flagged; Good = up to 25% flagged; Poor = more than 25% flagged. At least 80% of attempts must be assessable; otherwise Not assessed. These thresholds are product heuristics, not validated coaching scores. Live grading uses the last five attempts of the current set.
+
+Recording prefers browser-native MP4 and targets 0.9 Mbps at up to 24 FPS, without a heavy transcoder. Actual size and codec depend on the browser; WebM fallback is correctly labelled. Uploaded clips retain their original format and size. No universal MP4 conversion is claimed.
+
+Completed sessions offer a PNG report card containing a camera still when available, sets, reviewed rep counts, labelled weights, form summary and estimated counted-movement calories. It is separate from the video, not burned into it.
+
+Open /?preview=1 for labelled, illustrative Start/Live/Report screens without opening a camera. Demo workouts are not saved; report downloads are watermarked DEMO.

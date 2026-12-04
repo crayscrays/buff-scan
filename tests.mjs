@@ -142,8 +142,8 @@ console.log('Passed: automatic multiple sets, partial and uncertain attempts, sc
 // Exercise result rendering and per-set editing with a minimal DOM.
 function fakeElement(){return {children:[],value:'',textContent:'',hidden:false,disabled:false,append(...x){this.children.push(...x);},replaceChildren(...x){this.children=x;},removeAttribute(){},load(){},play(){return Promise.resolve();}};}
 const uiElements=new Map();const ui=id=>{if(!uiElements.has(id))uiElements.set(id,fakeElement());return uiElements.get(id);};
-const resultCtx={document:{createElement:fakeElement},$:ui,summary,calorieEstimate,selectedSetIndex:0,currentSession:null,replayUrl:null,
- view(){},name:k=>k,time:s=>String(Math.round(s)),URL:{createObjectURL:()=>'',revokeObjectURL(){}},EXERCISES,
+const resultCtx={document:{createElement:fakeElement,body:{classList:{remove(){}}}},$:ui,summary,calorieEstimate,selectedSetIndex:0,currentSession:null,replayUrl:null,
+ profileWeight:()=>null,renderReport(){},recordingExtension:()=>'webm',view(){},name:k=>k,time:s=>String(Math.round(s)),URL:{createObjectURL:()=>'',revokeObjectURL(){}},EXERCISES,
  async dbAction(mode,fn){return fn({put:()=>{}});},alert:m=>{throw Error(m);},setTimeout(){}};
 vm.createContext(resultCtx);
 vm.runInContext(app.slice(app.indexOf('function stat('),app.indexOf('function download(')),resultCtx);
@@ -155,3 +155,17 @@ ui('setList').children[1].onclick();assert.equal(ui('reviewExercise').value,'squ
 ui('correctedReps').value='3';ui('reviewWeight').value='20';ui('reviewExercise').value='row';ui('reviewUnit').value='kg';ui('reviewBasis').value='total-load';ui('bodyKg').value='60';
 await ui('saveCorrection').onclick();assert.equal(uiSession.sets[1].reviewedCount,3);assert.equal(uiSession.sets[1].weight,20);assert.equal(uiSession.sets[0].weight,10);assert.equal(uiSession.sets[1].attempts[0].form.status,'not-assessable');
 console.log('Passed: multi-set review renders and corrections apply to the selected set only.');
+
+
+import {formGrade,recordingOptions,recordingExtension,reportData} from './dist/presentation.mjs';
+assert.equal(formGrade([]).label,'Not assessed');
+assert.equal(formGrade([{form:{status:'not-assessable'}}]).label,'Not assessed');
+assert.equal(formGrade([{form:{status:'no-flags'}}]).label,'Excellent');
+assert.equal(formGrade(Array.from({length:4},(_,i)=>({form:{status:i===0?'review':'no-flags'}}))).label,'Good');
+assert.equal(formGrade([{form:{status:'review'}}]).label,'Poor');
+assert.equal(recordingOptions(t=>t==='video/mp4').mimeType,'video/mp4');
+assert.equal(recordingOptions(t=>t==='video/webm').mimeType,'video/webm');
+assert.equal(recordingExtension({type:'video/webm'}),'webm');
+assert.equal(recordingExtension({type:'video/quicktime'}),'mov');
+assert.equal(reportData(uiSession).reps,4,'Report totals include corrected per-set counts');
+console.log('Passed: limited form grades, honest container selection and report totals.');
