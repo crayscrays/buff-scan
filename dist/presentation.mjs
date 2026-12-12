@@ -7,7 +7,7 @@ export function formGrade(attempts=[]){
 }
 export function recordingOptions(supported){
  const mime=['video/mp4;codecs=avc1.42E01E','video/mp4','video/webm;codecs=vp8','video/webm'].find(supported);
- return mime?{mimeType:mime,videoBitsPerSecond:900000}:{videoBitsPerSecond:900000};
+ return mime?{mimeType:mime,videoBitsPerSecond:350000}:{videoBitsPerSecond:350000};
 }
 export function recordingExtension(blob){
  const type=blob?.type??'';

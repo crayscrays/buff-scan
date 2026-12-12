@@ -1,5 +1,13 @@
 import assert from 'node:assert/strict';
 import {RepCounter,angle,weightCandidates,jointSample} from './dist/engine.mjs';
+import {hitForAttempt,newHits,hitCounts} from './dist/hits.mjs';
+const scored={quality:'full',minAngle:48,maxAngle:160,duration:2,start:0,end:2};
+assert.equal(hitForAttempt(scored,'curl',{status:'no-flags',flags:[]}).label,'FANTASTIC');
+assert.equal(hitForAttempt({...scored,quality:'partial'},'curl',null).label,'MISS');
+assert.equal(hitForAttempt(scored,'curl',{status:'review',flags:['sway','arm']}).label,'GREAT');
+const seenHits=new Set();assert.equal(newHits([{exercise:'curl',start:0,attempts:[scored]}],seenHits).length,1);
+assert.equal(newHits([{exercise:'curl',start:0,attempts:[scored]}],seenHits).length,0,'Set closure does not flash a rep twice');
+assert.deepEqual(hitCounts([{attempts:[{hit:{label:'GREAT'}},{hit:{label:'FANTASTIC'}},{hit:{label:'MISS'}}]}]),{MISS:1,POOR:0,GOOD:0,GREAT:1,EXCELLENT:0,FANTASTIC:1});
 assert.equal(angle({x:0,y:0},{x:1,y:0},{x:2,y:0}),180);
 const run=(counter,values,start=0,side=23)=>{let t=start;for(const value of values){for(let i=0;i<10;i++){counter.update(value,t,side);t+=.05;}}return t;};
 const squat=new RepCounter('squat');run(squat,[175,90,175,90,175]);assert.equal(squat.reps.length,2,'Two complete squats');
@@ -43,7 +51,7 @@ async function startupCase({cancel=false,deny=false,modelFailure=false}={}){
  let ready;const models=new Promise(resolve=>ready=resolve);
  const ctx={active:false,loading:false,finishing:false,run:0,stream:null,uploadedBlob:null,uploadUrl:null,source:'camera',$:el,
  controls:busy=>events.push(busy?'disabled':'enabled'),view:()=>{},status:message=>events.push(message),
- releaseCamera(){ctx.stream=null;events.push('released');},
+ releaseCamera(){ctx.stream=null;events.push('released');},stopPaint(){},
  navigator:{mediaDevices:{async getUserMedia(){events.push('permission');if(deny)throw Object.assign(new Error('denied'),{name:'NotAllowedError'});return {getVideoTracks:()=>[{getSettings:()=>({deviceId:'test'})}]};},async enumerateDevices(){return [];}}},
  async loadModels(){events.push('models');await models;if(modelFailure)throw Error('model offline');},async begin(){ctx.active=true;events.push('recording');},URL,Option:class{}};
  vm.createContext(ctx);vm.runInContext(cameraSource,ctx);const pending=ctx.cameraOn();await new Promise(resolve=>setImmediate(resolve));

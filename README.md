@@ -63,8 +63,10 @@ The main screen has a single Start workout CTA. Recording reveals exercise, curr
 
 Form grades summarise available camera heuristics: Excellent = no assessed attempts flagged; Good = up to 25% flagged; Poor = more than 25% flagged. At least 80% of attempts must be assessable; otherwise Not assessed. These thresholds are product heuristics, not validated coaching scores. Live grading uses the last five attempts of the current set.
 
-Recording prefers browser-native MP4 and targets 0.9 Mbps at up to 24 FPS, without a heavy transcoder. Actual size and codec depend on the browser; WebM fallback is correctly labelled. Uploaded clips retain their original format and size. No universal MP4 conversion is claimed.
+Recording composites the camera/imported clip, detected skeleton and arcade hit labels into a small video (up to 480×854, 15 FPS, target 0.35 Mbps). After the last set, a 2.4-second results card counts Miss, Poor, Good, Great, Excellent and Fantastic. Miss is an incomplete or interrupted attempt; the other five are movement scores based on observed joint range, timing and limited form flags. The badge appears when the rep is confirmed. This is a game score, not a verified exercise-form assessment. The camera feed remains local to the browser.
 
-Completed sessions offer a PNG report card containing a camera still when available, sets, reviewed rep counts, labelled weights, form summary and estimated counted-movement calories. It is separate from the video, not burned into it.
+Recording prefers browser-native H.264 MP4 where supported. Some browsers cannot encode MP4 from a canvas and will produce WebM. Where canvas recording is unavailable, the app uses the compact unannotated camera feed or original imported clip and says so. The output format and achieved bitrate depend on the browser; no heavy transcoder or silent file renaming is used.
+
+Completed sessions offer a separate PNG report card containing a camera still when available, sets, reviewed rep counts, labelled weights, form summary and estimated counted-movement calories. The arcade results screen is burned into annotated videos.
 
 Open /?preview=1 for labelled, illustrative Start/Live/Report screens without opening a camera. Demo workouts are not saved; report downloads are watermarked DEMO.

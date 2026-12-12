@@ -1,4 +1,5 @@
 import {formGrade,recordingOptions,recordingExtension,reportData,reportCanvas} from './presentation.mjs';
+import {hitForAttempt,newHits,hitCounts} from './hits.mjs';
 import {TRAINING_LABELS,makeSample,trainBaseline} from './training.mjs';
 import {Workout,formAssessment,calorieEstimate,summary} from './workout.mjs';
 import {PATTERNS,EXERCISES,AutoSet,WeightEvidence,bodyFeatures,dominantColor} from './auto-engine.mjs';
@@ -19,6 +20,7 @@ let reportBlob=null,reportRenderToken=0;
 let workout,poseSamples=[],lastSample=-1,selectedSetIndex=0;
 let engine,evidence,ocrWorker,ocrPromise,ocrBusy=false,ocrUnavailable=false;
 let run=0,lastOCR=-10,lastPoseTick=0,latestPoints=null,timer,wakeLock,recordingError=false,loading=false,bytes=0;
+let recordCanvas,recordStream,paintRaf=0,paintTime=0,hitEvent=null,seenHits=new Set(),recordingAnnotated=false;
 const dbPromise=new Promise((resolve,reject)=>{const r=indexedDB.open('buff-scan',2);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains('sessions'))r.result.createObjectStore('sessions',{keyPath:'id'});if(!r.result.objectStoreNames.contains('training'))r.result.createObjectStore('training',{keyPath:'id'});};r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
 dbPromise.catch(()=>status('Device storage unavailable. Download your results before leaving.'));
 async function dbAction(mode,fn,storeName='sessions'){const db=await dbPromise;return new Promise((resolve,reject)=>{const tx=db.transaction(storeName,mode),r=fn(tx.objectStore(storeName));tx.oncomplete=()=>resolve(r.result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});}
@@ -36,6 +38,50 @@ async function loadModels(){
 
 async function getOCR(){if(!ocrPromise)ocrPromise=(async()=>{if(!window.Tesseract)await script('https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/tesseract.min.js');ocrWorker=await Tesseract.createWorker('eng',1);return ocrWorker;})().catch(e=>{ocrPromise=null;throw e;});return ocrPromise;}
 function releaseCamera(){cancelAnimationFrame(raf);clearInterval(timer);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;$('camera').pause();$('camera').srcObject=null;wakeLock?.release().catch(()=>{});wakeLock=null;$('liveDot').classList.remove('on');$('stopSet').hidden=true;$('disconnect').hidden=true;}
+function stopPaint(){cancelAnimationFrame(paintRaf);paintRaf=0;recordStream?.getTracks().forEach(track=>track.stop());recordStream=null;}
+function drawVideoFrame(){
+ if(!recordCanvas)return;
+ const v=$('camera');if(v.readyState<2)return;
+ const c=recordCanvas.getContext('2d'),w=recordCanvas.width,h=recordCanvas.height;
+ c.fillStyle='#101914';c.fillRect(0,0,w,h);
+ const scale=Math.min(w/v.videoWidth,h/v.videoHeight),dw=v.videoWidth*scale,dh=v.videoHeight*scale;
+ c.drawImage(v,(w-dw)/2,(h-dh)/2,dw,dh);
+ const overlay=$('overlay');if(overlay.width&&overlay.height)c.drawImage(overlay,(w-dw)/2,(h-dh)/2,dw,dh);
+ c.fillStyle='#101914bb';c.fillRect(12,12,w-24,34);
+ c.fillStyle='#d2f36a';c.font='bold 15px sans-serif';c.fillText('buff scan',22,34);
+ if(workout){c.fillStyle='#fff';c.font='12px sans-serif';c.textAlign='right';c.fillText((engine.exercise?name(engine.exercise):'Finding exercise')+' · '+workout.reps.length+' reps',w-22,34);c.textAlign='left';}
+ if(hitEvent&&clock()-hitEvent.time<1.3){
+  const colors={miss:'#f39487',poor:'#f39487',good:'#f5d17d',great:'#e7ed8a',excellent:'#d2f36a',fantastic:'#a7ffda'};
+  c.fillStyle='#101914cc';c.fillRect(25,h*.58-52,w-50,106);
+  c.textAlign='center';c.fillStyle=colors[hitEvent.tone]||'#fff';c.font='900 36px sans-serif';c.fillText(hitEvent.label+'!',w/2,h*.58+3,w-64);
+  c.fillStyle='#fff';c.font='13px sans-serif';c.fillText(hitEvent.reason,w/2,h*.58+30,w-64);c.textAlign='left';
+ }
+}
+function paintRecording(now){if(!active)return;if(now-paintTime>=65){paintTime=now;try{drawVideoFrame();}catch{}}paintRaf=requestAnimationFrame(paintRecording);}
+function checkHits(t){
+ const sets=[...workout.sets,...(engine.exercise?[{exercise:engine.exercise,start:engine.startedAt,attempts:engine.attempts}]:[])];
+ for(const event of newHits(sets,seenHits)){
+  const assessment=formAssessment(poseSamples,event.exercise,event.attempt);
+  Object.assign(event.attempt,{form:assessment,hit:hitForAttempt(event.attempt,event.exercise,assessment)});
+  hitEvent={...event.attempt.hit,time:t};$('hitFlash').textContent=hitEvent.label+'!';$('hitFlash').dataset.tone=hitEvent.tone;
+ }
+ $('hitFlash').hidden=!hitEvent||t-hitEvent.time>=1.3;
+}
+async function showVideoSummary(sets){
+ const counts=hitCounts(sets);
+ const c=recordCanvas.getContext('2d'),w=recordCanvas.width,h=recordCanvas.height;
+ const paint=()=>{
+  c.fillStyle='#101914';c.fillRect(0,0,w,h);
+  c.textAlign='center';c.fillStyle='#d2f36a';c.font='bold 24px sans-serif';c.fillText('buff scan',w/2,h*.18);
+  c.fillStyle='#fff';c.font='bold 28px sans-serif';c.fillText('WORKOUT COMPLETE',w/2,h*.29);
+  c.font='14px sans-serif';c.fillText(sets.length+' sets · '+sets.reduce((n,s)=>n+s.reps.length,0)+' full reps',w/2,h*.34);
+  const labels=Object.keys(counts);for(let i=0;i<labels.length;i++){
+   const y=h*.43+i*31;c.fillStyle=i>3?'#d2f36a':'#fff';c.font='bold 17px sans-serif';c.textAlign='left';c.fillText(labels[i],w*.18,y);c.textAlign='right';c.fillText(String(counts[labels[i]]),w*.82,y);
+  }
+  c.textAlign='center';c.fillStyle='#aebba6';c.font='12px sans-serif';c.fillText('Arcade movement score · limited form checks',w/2,h*.9,w-30);
+ };
+ paint();await new Promise(resolve=>{const timer=setInterval(paint,100);setTimeout(()=>{clearInterval(timer);resolve();},2400);});
+}
 function controls(busy){document.body.classList.toggle('is-recording',busy);$('enableCamera').disabled=busy;$('uploadTrigger').disabled=busy;$('cameraSelect').disabled=busy;$('qrOpen').disabled=busy;}
 async function cameraOn(){if(active||loading||finishing)return;loading=true;const startupRun=++run;controls(true);view('studio');status('Opening camera. Allow access when your browser asks.');try{
  releaseCamera();source='camera';uploadedBlob=null;if(uploadUrl){URL.revokeObjectURL(uploadUrl);uploadUrl=null;}
@@ -46,22 +92,26 @@ async function cameraOn(){if(active||loading||finishing)return;loading=true;cons
  const devices=await navigator.mediaDevices.enumerateDevices(),selected=stream.getVideoTracks()[0].getSettings().deviceId;
  $('cameraSelect').replaceChildren(...devices.filter(d=>d.kind==='videoinput').map((d,i)=>{const o=new Option(d.label||`Camera ${i+1}`,d.deviceId);o.selected=d.deviceId===selected;return o;}));
  await loadModels();if(startupRun!==run||!stream)return;await begin();
- }catch(e){active=false;releaseCamera();$('cameraEmpty').hidden=false;$('cameraState').textContent='CAMERA OFF';status(e.name==='NotAllowedError'?'Camera access was blocked. Allow camera access in this site’s browser settings, then retry.':e.name==='NotFoundError'?'No camera found on this device. Try uploading a video.':e.name==='NotReadableError'?'Camera is busy. Close other apps using it, then retry.':`Startup failed: ${e.message}. Tap Open camera to retry.`);}finally{loading=false;if(!active)controls(false);}}
+ }catch(e){active=false;stopPaint();releaseCamera();$('cameraEmpty').hidden=false;$('cameraState').textContent='CAMERA OFF';status(e.name==='NotAllowedError'?'Camera access was blocked. Allow camera access in this site’s browser settings, then retry.':e.name==='NotFoundError'?'No camera found on this device. Try uploading a video.':e.name==='NotReadableError'?'Camera is busy. Close other apps using it, then retry.':`Startup failed: ${e.message}. Tap Open camera to retry.`);}finally{loading=false;if(!active)controls(false);}}
 async function begin(){
- workout=new Workout();engine=workout.current;poseSamples=[];lastSample=-1;evidence=new WeightEvidence();chunks=[];bytes=0;recordingError=false;recorder=null;lastOCR=-10;lastFrame=-1;latestPoints=null;run++;
- if(source==='camera'){
- if(!window.MediaRecorder)throw Error('This browser cannot record video. Try Chrome or Safari.');
- recorder=new MediaRecorder(stream,recordingOptions(x=>MediaRecorder.isTypeSupported(x)));
+ workout=new Workout();engine=workout.current;poseSamples=[];lastSample=-1;evidence=new WeightEvidence();chunks=[];bytes=0;recordingError=false;recorder=null;recordCanvas=null;hitEvent=null;seenHits=new Set();recordingAnnotated=false;lastOCR=-10;lastFrame=-1;latestPoints=null;run++;
+ if(source==='camera'&&!window.MediaRecorder)throw Error('This browser cannot record video. Try Chrome or Safari.');
+ if(window.MediaRecorder&&HTMLCanvasElement.prototype.captureStream){
+  recordCanvas=document.createElement('canvas');recordCanvas.width=480;recordCanvas.height=854;
+  drawVideoFrame();try{recordStream=recordCanvas.captureStream(15);recorder=new MediaRecorder(recordStream,recordingOptions(x=>MediaRecorder.isTypeSupported(x)));recordingAnnotated=true;}catch{stopPaint();recordCanvas=null;recorder=null;}
+ }
+ if(!recorder&&source==='camera')recorder=new MediaRecorder(stream,recordingOptions(x=>MediaRecorder.isTypeSupported(x)));
+ if(recorder){
  recorder.ondataavailable=e=>{if(e.data.size){chunks.push(e.data);bytes+=e.data.size;if(bytes>100*1024*1024&&active)finishSet('Recording reached its memory limit.');}};
  recorder.onerror=()=>{recordingError=true;if(active)finishSet('Video recording failed; movement data retained.');};
  recorder.start(1000);
  }
- started=performance.now();active=true;$('cameraEmpty').hidden=true;$('liveDot').classList.add('on');$('cameraState').textContent='RECORDING · WATCHING';$('detectedExercise').textContent='Watching for movement';$('liveWeight').textContent='Looking for a label';$('repCount').textContent='0';$('tempo').textContent='—';$('stopSet').hidden=false;$('disconnect').hidden=false;controls(true);
+ started=performance.now();active=true;if(recordingAnnotated)paintRaf=requestAnimationFrame(paintRecording);$('hitFlash').hidden=true;$('cameraEmpty').hidden=true;$('liveDot').classList.add('on');$('cameraState').textContent='RECORDING · WATCHING';$('detectedExercise').textContent='Watching for movement';$('liveWeight').textContent='Looking for a label';$('repCount').textContent='0';$('tempo').textContent='—';$('stopSet').hidden=false;$('disconnect').hidden=false;controls(true);
  $('ocrStatus').textContent='Reading visible labels automatically. Suggestions are editable afterward.';ocrUnavailable=false;
  if(source==='upload')await $('camera').play();
  if(navigator.wakeLock)try{wakeLock=await navigator.wakeLock.request('screen');}catch{}
  status('Recording. Do two full reps to establish a set; rest for 10 seconds to separate sets. Tap Finish & review when done.');
- timer=setInterval(()=>{if(!active)return;const t=clock();$('elapsed').textContent=time(t);if(t>=180)finishSet('Three-minute recording limit reached.');else {workout.tick(t);engine=workout.current;captureSetWeights();updateLiveHUD();}},250);
+ timer=setInterval(()=>{if(!active)return;const t=clock();$('elapsed').textContent=time(t);if(t>=180)finishSet('Three-minute recording limit reached.');else {workout.tick(t);engine=workout.current;captureSetWeights();checkHits(t);updateLiveHUD();}},250);
  loop();
 }
 const edges=[[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28]];
@@ -80,6 +130,7 @@ async function scanWeight(points,t){
 function loop(){if(!active)return;const v=$('camera'),now=performance.now();if(v.readyState>=2&&v.currentTime!==lastFrame&&now-lastPoseTick>65){lastFrame=v.currentTime;lastPoseTick=now;try{
  const result=model.detectForVideo(v,now),points=result.landmarks.length===1?result.landmarks[0]:null;latestPoints=points;draw(points);const t=clock();const f=bodyFeatures(points,v.videoWidth,v.videoHeight,engine.side);workout.update(f,t);engine=workout.current;captureSetWeights();
  if(t-lastSample>=.1){lastSample=t;poseSamples.push({t,features:f?Object.fromEntries(['elbow','knee','hip','shoulder','lateralAngle','armDifference','torsoLean','upperVisible','lowerVisible','side'].map(k=>[k,typeof f[k]==='number'&&!Number.isFinite(f[k])?null:f[k]])):null});}
+ checkHits(t);
  $('trackingStatus').textContent=result.landmarks.length>1?'Multiple people · counting paused':f?'Body visible · tracking':'No usable joints · show shoulders and hips, plus the moving arms or legs';
  $('angleValue').textContent=f?`Elbow ${Number.isFinite(f.elbow)?Math.round(f.elbow)+'°':'—'} · Knee ${Number.isFinite(f.knee)?Math.round(f.knee)+'°':'—'}`:'No joint angles';
  if(points&&f){scanWeight(points,t);}
@@ -94,20 +145,22 @@ function captureSetWeights(){
 }
 async function finishSet(reason='Finished manually.'){
  if(!active||finishing)return;finishing=true;active=false;const duration=clock(),setEngine=engine,weight=evidence.suggestion(),poster=workoutPoster();workout.finish(duration);captureSetWeights();
- for(const s of workout.sets){for(const a of s.attempts)a.form=formAssessment(poseSamples,s.exercise,a);}run++;$('stopSet').disabled=true;clearInterval(timer);cancelAnimationFrame(raf);let blob=source==='upload'?uploadedBlob:null;
+ for(const s of workout.sets){for(const a of s.attempts){a.form=formAssessment(poseSamples,s.exercise,a);a.hit=hitForAttempt(a,s.exercise,a.form);}}run++;$('stopSet').disabled=true;clearInterval(timer);cancelAnimationFrame(raf);cancelAnimationFrame(paintRaf);let blob=source==='upload'?uploadedBlob:null;
+ if(recordingAnnotated&&recorder?.state==='recording')await showVideoSummary(workout.sets);
  if(recorder?.state==='recording')await new Promise(resolve=>{recorder.addEventListener('stop',resolve,{once:true});recorder.stop();});
- if(source==='camera'&&!recordingError&&chunks.length)blob=new Blob(chunks,{type:recorder.mimeType});
- releaseCamera();controls(false);$('stopSet').disabled=false;
- currentSession={id:crypto.randomUUID(),date:new Date().toISOString(),exercise:workout.sets.length===1?workout.sets[0].exercise:workout.sets.length?'mixed':'unknown',weight:weight?.value??null,unit:weight?.unit||'kg',weightSource:weight?'visible-label':'unknown',weightBasis:'unconfirmed',weightEvidence:weight,reviewedCount:null,duration,reps:workout.reps,sets:workout.sets,poseSamples,poster,bodyKg:profileWeight(),blob,source,sourceFilename:source==='upload'?uploadedBlob?.name??null:null,reason,recognition:'Pose joint movement templates v3; limited heuristic form observations'};
+ const generatedVideo=!!recorder&&!recordingError&&chunks.length>0;
+ if(generatedVideo)blob=new Blob(chunks,{type:recorder.mimeType});
+ stopPaint();releaseCamera();controls(false);$('stopSet').disabled=false;
+ currentSession={id:crypto.randomUUID(),date:new Date().toISOString(),exercise:workout.sets.length===1?workout.sets[0].exercise:workout.sets.length?'mixed':'unknown',weight:weight?.value??null,unit:weight?.unit||'kg',weightSource:weight?'visible-label':'unknown',weightBasis:'unconfirmed',weightEvidence:weight,reviewedCount:null,duration,reps:workout.reps,sets:workout.sets,poseSamples,poster,bodyKg:profileWeight(),blob,recordingAnnotated:generatedVideo&&recordingAnnotated,source,sourceFilename:source==='upload'?uploadedBlob?.name??null:null,reason,recognition:'Pose joint movement templates v3; limited heuristic form observations'};
  try{await dbAction('readwrite',s=>s.put(currentSession));}catch{alert('Device storage is unavailable or full. Download your recording and breakdown to keep them.');}
  chunks=[];finishing=false;selectedSetIndex=0;showResult(currentSession);updateCount();status(reason);
 }
-async function cancel(){if(loading&&!active){run++;releaseCamera();$('cameraEmpty').hidden=false;$('cameraState').textContent='CAMERA OFF';status('Camera closed. Waiting for AI preparation to finish before retrying.');return;}if(!active)return;active=false;run++;if(recorder?.state==='recording')await new Promise(resolve=>{recorder.addEventListener('stop',resolve,{once:true});recorder.stop();});releaseCamera();chunks=[];controls(false);$('cameraEmpty').hidden=false;$('cameraState').textContent='CAMERA OFF';status('Recording cancelled. No workout saved.');}
+async function cancel(){if(loading&&!active){run++;releaseCamera();$('cameraEmpty').hidden=false;$('cameraState').textContent='CAMERA OFF';status('Camera closed. Waiting for AI preparation to finish before retrying.');return;}if(!active)return;active=false;run++;if(recorder?.state==='recording')await new Promise(resolve=>{recorder.addEventListener('stop',resolve,{once:true});recorder.stop();});stopPaint();releaseCamera();chunks=[];controls(false);$('cameraEmpty').hidden=false;$('cameraState').textContent='CAMERA OFF';status('Recording cancelled. No workout saved.');}
 $('enableCamera').onclick=cameraOn;$('cameraSelect').onchange=()=>{};$('stopSet').onclick=()=>finishSet();$('disconnect').onclick=cancel;
 $('uploadTrigger').onclick=()=>$('uploadVideo').click();$('uploadVideo').onchange=async e=>{const file=e.target.files[0];if(!file||loading||active)return;loading=true;controls(true);try{
  if(file.size>100*1024*1024)throw Error('Use a clip smaller than 100 MB.');await loadModels();releaseCamera();source='upload';uploadedBlob=file;if(uploadUrl)URL.revokeObjectURL(uploadUrl);uploadUrl=URL.createObjectURL(file);const v=$('camera');v.src=uploadUrl;
  await new Promise((resolve,reject)=>{v.onloadeddata=resolve;v.onerror=()=>reject(Error('Video format not supported. Try MP4 or WebM.'));v.load();});v.onloadeddata=null;v.onerror=null;if(!Number.isFinite(v.duration)||v.duration>180)throw Error('Use a workout segment up to three minutes long.');await begin();
- }catch(err){active=false;releaseCamera();controls(false);$('cameraEmpty').hidden=false;status(err.message);}finally{loading=false;e.target.value='';}};
+ }catch(err){active=false;stopPaint();releaseCamera();controls(false);$('cameraEmpty').hidden=false;status(err.message);}finally{loading=false;e.target.value='';}};
 $('camera').onended=()=>{if(active)finishSet('Uploaded clip analysed.');};
 function stat(label,value){const row=document.createElement('div');row.className='result-stat';const a=document.createElement('span'),b=document.createElement('b');a.textContent=label;b.textContent=value;row.append(a,b);return row;}
 function sessionSets(s){return Array.isArray(s.sets)?s.sets:s.exercise!=='unknown'?[{...s,attempts:s.reps.map(r=>({...r,quality:'full'}))}]:[];}
@@ -132,11 +185,11 @@ function showResult(session){
  $('weightEvidenceNote').textContent=target.weightEvidence?'Repeated visible label; confirm whether this is per dumbbell, total load or machine stack.':'No reliable label reading. Weight stays unknown unless you review it.';
  $('weightEvidenceImage').hidden=!target.weightEvidence?.image;if(target.weightEvidence?.image)$('weightEvidenceImage').src=target.weightEvidence.image;
  const attempts=target.attempts??target.reps;
- $('repTimeline').replaceChildren(...attempts.map((r,i)=>{const b=document.createElement('button');b.textContent='Attempt '+(i+1)+' · '+(r.quality||'full');const small=document.createElement('small');small.textContent=time(r.start)+' · '+(r.form?.status||'not-assessable')+(r.form?.flags?.length?' · '+r.form.flags.join('; '):'');b.append(small);b.disabled=!session.blob;b.onclick=()=>{$('replay').currentTime=r.start;$('replay').play().catch(()=>{});};return b;}));
+ $('repTimeline').replaceChildren(...attempts.map((r,i)=>{const b=document.createElement('button');b.textContent='Attempt '+(i+1)+' · '+(r.hit?.label||r.quality||'full');const small=document.createElement('small');small.textContent=time(r.start)+' · '+(r.form?.status||'not-assessable')+(r.form?.flags?.length?' · '+r.form.flags.join('; '):'');b.append(small);b.disabled=!session.blob;b.onclick=()=>{$('replay').currentTime=r.start;$('replay').play().catch(()=>{});};return b;}));
  if(!attempts.length)$('repTimeline').textContent='No assessable attempts. Review the recording.';
  $('bodyKg').value=session.bodyKg??profileWeight()??'';renderCalories();
  const ext=recordingExtension(session.blob);$('downloadVideo').textContent=session.blob?'↓ Download video · '+ext.toUpperCase()+' · '+(session.blob.size/1024/1024).toFixed(1)+' MB':'No video available';
- $('videoFormatNote').textContent=session.blob?(session.source==='upload'?'Original uploaded video; not recompressed.':ext==='mp4'?'Compact MP4 recording, targeting 0.9 Mbps. Actual size varies by device.':'This browser cannot record MP4. Your video is saved as WebM; it is not renamed to MP4.'):'Record a workout to download its video.';
+ $('videoFormatNote').textContent=session.blob?(session.recordingAnnotated?(ext==='mp4'?'Small MP4 with hit effects and results · 480px maximum, 15 fps, target 0.35 Mbps.':'Annotated compact WebM · this browser cannot encode MP4. Use a browser with MP4 recording support.'):(session.source==='upload'?'Original uploaded clip; this browser cannot capture the annotated video.':'Small original camera video; this browser cannot capture the annotated video.')):'Record a workout to download its video.';
  $('sampleStart').value=Math.max(0,target.start??0).toFixed(1);$('sampleEnd').value=Math.min(session.duration,target.end??session.duration).toFixed(1);
  $('trainingLabel').value=target.exercise in EXERCISES&&target.exercise!=='unknown'?target.exercise:'';
  $('trainingNotice').textContent='No trained classifier installed. Saving examples does not change live detection yet.';
