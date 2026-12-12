@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
 import {RepCounter,angle,weightCandidates,jointSample} from './dist/engine.mjs';
 import {hitForAttempt,newHits,hitCounts} from './dist/hits.mjs';
+import {reviewValues,drawFinalCard} from './dist/video-export.mjs';
+assert.deepEqual(reviewValues([{},{}],[{value:'12.5',unit:'kg'},{value:'',unit:'lb'}],'66'),{weights:[{weight:12.5,unit:'kg'},{weight:null,unit:'lb'}],bodyKg:66});
+assert.throws(()=>reviewValues([{}],[{value:'1001',unit:'kg'}],'66'),/set 1/);
+assert.throws(()=>reviewValues([{}],[{value:'10',unit:'kg'}],'0'),/body weight/);
+const painted=[];const cardCtx={fillText:(t)=>painted.push(String(t)),fillRect(){},set fillStyle(v){},set font(v){},set textAlign(v){}};
+drawFinalCard(cardCtx,480,854,{sets:[{exercise:'curl',weight:12,unit:'kg',weightBasis:'per-dumbbell',reps:[{}],attempts:[{hit:{label:'GREAT'}}]}],bodyKg:66},{low:3.2,high:7.3},{curl:'Biceps curl'});
+assert.ok(painted.some(t=>t.includes('12 kg each'))&&painted.some(t=>t.includes('3–7 kcal est.')),'Reviewed load and estimated calories are painted into the export card');
 const scored={quality:'full',minAngle:48,maxAngle:160,duration:2,start:0,end:2};
 assert.equal(hitForAttempt(scored,'curl',{status:'no-flags',flags:[]}).label,'FANTASTIC');
 assert.equal(hitForAttempt({...scored,quality:'partial'},'curl',null).label,'MISS');
@@ -148,9 +155,9 @@ console.log('Passed: automatic multiple sets, partial and uncertain attempts, sc
 
 
 // Exercise result rendering and per-set editing with a minimal DOM.
-function fakeElement(){return {children:[],value:'',textContent:'',hidden:false,disabled:false,append(...x){this.children.push(...x);},replaceChildren(...x){this.children=x;},removeAttribute(){},load(){},play(){return Promise.resolve();}};}
+function fakeElement(){return {children:[],value:'',textContent:'',hidden:false,disabled:false,append(...x){this.children.push(...x);},replaceChildren(...x){this.children=x;},setAttribute(){},removeAttribute(){},load(){},play(){return Promise.resolve();}};}
 const uiElements=new Map();const ui=id=>{if(!uiElements.has(id))uiElements.set(id,fakeElement());return uiElements.get(id);};
-const resultCtx={document:{createElement:fakeElement,body:{classList:{remove(){}}}},$:ui,summary,calorieEstimate,selectedSetIndex:0,currentSession:null,replayUrl:null,
+const resultCtx={document:{createElement:fakeElement,body:{classList:{remove(){}}}},$:ui,Option:class{constructor(label,value){this.label=label;this.value=value;}},summary,calorieEstimate,selectedSetIndex:0,currentSession:null,replayUrl:null,quickSessionId:null,
  profileWeight:()=>null,renderReport(){},recordingExtension:()=>'webm',view(){},name:k=>k,time:s=>String(Math.round(s)),URL:{createObjectURL:()=>'',revokeObjectURL(){}},EXERCISES,
  async dbAction(mode,fn){return fn({put:()=>{}});},alert:m=>{throw Error(m);},setTimeout(){}};
 vm.createContext(resultCtx);

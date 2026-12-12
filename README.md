@@ -69,4 +69,6 @@ Recording prefers browser-native H.264 MP4 where supported. Some browsers cannot
 
 Completed sessions offer a separate PNG report card containing a camera still when available, sets, reviewed rep counts, labelled weights, form summary and estimated counted-movement calories. The arcade results screen is burned into annotated videos.
 
+After recording, the prominent Finish your workout panel accepts a reviewed load for each detected set and optional body weight. The export button saves these values locally and re-encodes the compact video in the browser at playback speed, so the corrected load appears during each set and the final card shows the updated load, hit counts and estimated calorie range. Leave unknown loads empty. The original recording remains available separately. The calorie formula still uses tracked rep time and body mass with a broad 3–6.5 MET range; equipment load is displayed for context and does not imply a measured energy expenditure.
+
 Open /?preview=1 for labelled, illustrative Start/Live/Report screens without opening a camera. Demo workouts are not saved; report downloads are watermarked DEMO.
