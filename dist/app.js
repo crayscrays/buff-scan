@@ -1,4 +1,4 @@
-import {formGrade,recordingOptions,recordingExtension,reportData,reportCanvas} from './presentation.mjs';
+import {formGrade,recordingOptions,recordingExtension,reportData,reportCanvas,formatCalories} from './presentation.mjs';
 import {hitForAttempt,newHits,hitCounts} from './hits.mjs';
 import {reviewValues,exportReviewedVideo} from './video-export.mjs';
 import {TRAINING_LABELS,makeSample,trainBaseline} from './training.mjs';
@@ -50,17 +50,17 @@ function drawVideoFrame(){
  const scale=Math.min(w/v.videoWidth,h/v.videoHeight),dw=v.videoWidth*scale,dh=v.videoHeight*scale;
  c.drawImage(v,(w-dw)/2,(h-dh)/2,dw,dh);
  const overlay=$('overlay');if(overlay.width&&overlay.height)c.drawImage(overlay,(w-dw)/2,(h-dh)/2,dw,dh);
- c.fillStyle='#101914bb';c.fillRect(12,12,w-24,34);
- c.fillStyle='#d2f36a';c.font='bold 15px sans-serif';c.fillText('buff scan',22,34);
- if(workout){c.fillStyle='#fff';c.font='12px sans-serif';c.textAlign='right';c.fillText((engine.exercise?name(engine.exercise):'Finding exercise')+' · '+workout.reps.length+' reps',w-22,34);c.textAlign='left';}
+ c.fillStyle='#101914bb';c.fillRect(16,16,w-32,55);
+ c.fillStyle='#d2f36a';c.font='bold 23px sans-serif';c.fillText('buff scan',30,52);
+ if(workout){c.fillStyle='#fff';c.font='18px sans-serif';c.textAlign='right';c.fillText((engine.exercise?name(engine.exercise):'Finding exercise')+' · '+workout.reps.length+' reps',w-30,52);c.textAlign='left';}
  if(hitEvent&&clock()-hitEvent.time<1.3){
   const colors={miss:'#f39487',poor:'#f39487',good:'#f5d17d',great:'#e7ed8a',excellent:'#d2f36a',fantastic:'#a7ffda'};
-  c.fillStyle='#101914cc';c.fillRect(25,h*.58-52,w-50,106);
-  c.textAlign='center';c.fillStyle=colors[hitEvent.tone]||'#fff';c.font='900 36px sans-serif';c.fillText(hitEvent.label+'!',w/2,h*.58+3,w-64);
-  c.fillStyle='#fff';c.font='13px sans-serif';c.fillText(hitEvent.reason,w/2,h*.58+30,w-64);c.textAlign='left';
+  c.fillStyle='#101914cc';c.fillRect(38,h*.58-78,w-76,159);
+  c.textAlign='center';c.fillStyle=colors[hitEvent.tone]||'#fff';c.font='900 54px sans-serif';c.fillText(hitEvent.label+'!',w/2,h*.58+5,w-94);
+  c.fillStyle='#fff';c.font='20px sans-serif';c.fillText(hitEvent.reason,w/2,h*.58+47,w-94);c.textAlign='left';
  }
 }
-function paintRecording(now){if(!active)return;if(now-paintTime>=65){paintTime=now;try{drawVideoFrame();}catch{}}paintRaf=requestAnimationFrame(paintRecording);}
+function paintRecording(now){if(!active)return;if(now-paintTime>=40){paintTime=now;try{drawVideoFrame();}catch{}}paintRaf=requestAnimationFrame(paintRecording);}
 function checkHits(t){
  const sets=[...workout.sets,...(engine.exercise?[{exercise:engine.exercise,start:engine.startedAt,attempts:engine.attempts}]:[])];
  for(const event of newHits(sets,seenHits)){
@@ -81,9 +81,11 @@ async function showVideoSummary(sets){
   const labels=Object.keys(counts);for(let i=0;i<labels.length;i++){
    const y=h*.43+i*31;c.fillStyle=i>3?'#d2f36a':'#fff';c.font='bold 17px sans-serif';c.textAlign='left';c.fillText(labels[i],w*.18,y);c.textAlign='right';c.fillText(String(counts[labels[i]]),w*.82,y);
   }
+  const calories=calorieEstimate(sets,profileWeight());c.fillStyle='#d2f36a';c.font='bold 38px sans-serif';c.textAlign='center';c.fillText(formatCalories(calories)||'Add body weight for kcal',w/2,h*.78,w-40);
+  c.font='bold 19px sans-serif';c.fillText('ESTIMATED CALORIES',w/2,h*.82,w-40);
   c.textAlign='center';c.fillStyle='#aebba6';c.font='12px sans-serif';c.fillText('Arcade movement score · limited form checks',w/2,h*.9,w-30);
  };
- paint();await new Promise(resolve=>{const timer=setInterval(paint,100);setTimeout(()=>{clearInterval(timer);resolve();},2400);});
+ paint();await new Promise(resolve=>{const timer=setInterval(paint,100);setTimeout(()=>{clearInterval(timer);resolve();},3500);});
 }
 function controls(busy){document.body.classList.toggle('is-recording',busy);$('enableCamera').disabled=busy;$('uploadTrigger').disabled=busy;$('cameraSelect').disabled=busy;$('qrOpen').disabled=busy;}
 async function cameraOn(){if(active||loading||finishing)return;loading=true;const startupRun=++run;controls(true);view('studio');status('Opening camera. Allow access when your browser asks.');try{
@@ -100,8 +102,8 @@ async function begin(){
  workout=new Workout();engine=workout.current;poseSamples=[];lastSample=-1;evidence=new WeightEvidence();chunks=[];bytes=0;recordingError=false;recorder=null;recordCanvas=null;hitEvent=null;seenHits=new Set();recordingAnnotated=false;lastOCR=-10;lastFrame=-1;latestPoints=null;run++;
  if(source==='camera'&&!window.MediaRecorder)throw Error('This browser cannot record video. Try Chrome or Safari.');
  if(window.MediaRecorder&&HTMLCanvasElement.prototype.captureStream){
-  recordCanvas=document.createElement('canvas');recordCanvas.width=480;recordCanvas.height=854;
-  drawVideoFrame();try{recordStream=recordCanvas.captureStream(15);recorder=new MediaRecorder(recordStream,recordingOptions(x=>MediaRecorder.isTypeSupported(x)));recordingAnnotated=true;}catch{stopPaint();recordCanvas=null;recorder=null;}
+  recordCanvas=document.createElement('canvas');recordCanvas.width=720;recordCanvas.height=1280;
+  drawVideoFrame();try{recordStream=recordCanvas.captureStream(24);recorder=new MediaRecorder(recordStream,recordingOptions(x=>MediaRecorder.isTypeSupported(x)));recordingAnnotated=true;}catch{stopPaint();recordCanvas=null;recorder=null;}
  }
  if(!recorder&&source==='camera')recorder=new MediaRecorder(stream,recordingOptions(x=>MediaRecorder.isTypeSupported(x)));
  if(recorder){
@@ -223,15 +225,16 @@ function showResult(session){
  if(!attempts.length)$('repTimeline').textContent='No assessable attempts. Review the recording.';
  $('bodyKg').value=session.bodyKg??profileWeight()??'';renderCalories();
  const ext=recordingExtension(session.blob);$('downloadVideo').textContent=session.blob?'↓ Save weights & download video · '+ext.toUpperCase():'No video available';
- $('videoFormatNote').textContent=session.blob?(session.recordingAnnotated?(ext==='mp4'?'Small MP4 with hit effects and results · 480px maximum, 15 fps, target 0.35 Mbps.':'Annotated compact WebM · this browser cannot encode MP4. Use a browser with MP4 recording support.'):(session.source==='upload'?'Original uploaded clip; this browser cannot capture the annotated video.':'Small original camera video; this browser cannot capture the annotated video.')):'Record a workout to download its video.';
+ $('videoFormatNote').textContent=session.blob?(session.recordingAnnotated?(ext==='mp4'?'Clearer 720p MP4 with hit effects and results.':'720p annotated WebM · this browser cannot encode MP4. Use a browser with MP4 recording support.'):(session.source==='upload'?'Original uploaded clip; this browser cannot capture the annotated video.':'Camera video; this browser cannot capture the annotated video.')):'Record a workout to download its video.';
  $('sampleStart').value=Math.max(0,target.start??0).toFixed(1);$('sampleEnd').value=Math.min(session.duration,target.end??session.duration).toFixed(1);
  $('trainingLabel').value=target.exercise in EXERCISES&&target.exercise!=='unknown'?target.exercise:'';
  $('trainingNotice').textContent='No trained classifier installed. Saving examples does not change live detection yet.';
 }
 function renderCalories(){
  const kg=$('quickBodyKg').value===''?null:Number($('quickBodyKg').value),estimate=calorieEstimate(sessionSets(currentSession),kg);
- $('calorieResult').textContent=estimate?Math.round(estimate.low)+'–'+Math.round(estimate.high)+' kcal estimated during '+Math.round(estimate.seconds)+' seconds of counted movement. Gross energy; rest excluded. Assumes 3–6.5 MET, not measured intensity.':'Calories unavailable without body weight and counted movement. Body weight cannot be determined from video.';
- $('quickCalorie').textContent=estimate?Math.round(estimate.low)+'–'+Math.round(estimate.high)+' kcal estimated from '+Math.round(estimate.seconds)+' seconds of counted movement.':'Add your body weight to estimate counted-movement calories.';
+ $('calorieHeadline').textContent=formatCalories(estimate)||($('quickBodyKg').value?'No counted reps':'Add body weight');
+ $('calorieResult').textContent=estimate?formatCalories(estimate)+' estimated during '+Math.round(estimate.seconds)+' seconds of counted movement. Gross energy; rest excluded. Assumes 3–6.5 MET, not measured intensity.':'Calories unavailable without body weight and counted movement. Body weight cannot be determined from video.';
+ $('quickCalorie').textContent=estimate?'From '+Math.round(estimate.seconds)+' seconds of counted movement · rest excluded.':$('quickBodyKg').value?'No full reps were counted for a calorie estimate.':'Enter body weight above to see a calorie range.';
  renderReport(estimate);
 }
 $('quickBodyKg').oninput=()=>{$('bodyKg').value=$('quickBodyKg').value;renderCalories();};
@@ -298,7 +301,7 @@ function updateLiveHUD(){
  $('liveExercise').textContent=current.exercise?name(current.exercise):workout.sets.length?'Rest · ready for next set':'Finding your movement…';
  $('liveSets').textContent=sets.length;$('liveReps').textContent=current.reps.length;
  const currentEvidence=new WeightEvidence();currentEvidence.observations=evidence.observations.filter(o=>o.t>=(current.startedAt??workout.sets.at(-1)?.end??0));const weight=currentEvidence.suggestion();$('hudWeight').textContent=weight?weight.value+' '+weight.unit:'—';
- const calories=calorieEstimate(sets,profileWeight());$('liveCalories').textContent=calories?Math.round(calories.low)+'–'+Math.round(calories.high):'—';
+ const calories=calorieEstimate(sets,profileWeight());$('liveCalories').textContent=calories?formatCalories(calories).replace(' kcal',''):'—';
  const recent=current.attempts.slice(-5).map(a=>({...a,form:formAssessment(poseSamples,current.exercise,a)}));
  const grade=formGrade(recent);$('liveForm').textContent='Form · '+grade.label;$('liveForm').dataset.tone=grade.tone;
  $('liveFormNote').textContent=recent.length?grade.note:current.exercise?'Finish a rep for limited form feedback.':'Two complete reps establish a set.';

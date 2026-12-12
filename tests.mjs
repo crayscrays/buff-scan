@@ -5,9 +5,9 @@ import {reviewValues,drawFinalCard} from './dist/video-export.mjs';
 assert.deepEqual(reviewValues([{},{}],[{value:'12.5',unit:'kg'},{value:'',unit:'lb'}],'66'),{weights:[{weight:12.5,unit:'kg'},{weight:null,unit:'lb'}],bodyKg:66});
 assert.throws(()=>reviewValues([{}],[{value:'1001',unit:'kg'}],'66'),/set 1/);
 assert.throws(()=>reviewValues([{}],[{value:'10',unit:'kg'}],'0'),/body weight/);
-const painted=[];const cardCtx={fillText:(t)=>painted.push(String(t)),fillRect(){},set fillStyle(v){},set font(v){},set textAlign(v){}};
+const painted=[];const cardCtx={fillText:(t)=>painted.push(String(t)),fillRect(){},save(){},restore(){},scale(){},set fillStyle(v){},set font(v){},set textAlign(v){}};
 drawFinalCard(cardCtx,480,854,{sets:[{exercise:'curl',weight:12,unit:'kg',weightBasis:'per-dumbbell',reps:[{}],attempts:[{hit:{label:'GREAT'}}]}],bodyKg:66},{low:3.2,high:7.3},{curl:'Biceps curl'});
-assert.ok(painted.some(t=>t.includes('12 kg each'))&&painted.some(t=>t.includes('3–7 kcal est.')),'Reviewed load and estimated calories are painted into the export card');
+assert.ok(painted.some(t=>t.includes('12 kg each'))&&painted.some(t=>t.includes('3.2–7.3 kcal')),'Reviewed load and estimated calories are painted into the export card');
 const scored={quality:'full',minAngle:48,maxAngle:160,duration:2,start:0,end:2};
 assert.equal(hitForAttempt(scored,'curl',{status:'no-flags',flags:[]}).label,'FANTASTIC');
 assert.equal(hitForAttempt({...scored,quality:'partial'},'curl',null).label,'MISS');
@@ -157,7 +157,7 @@ console.log('Passed: automatic multiple sets, partial and uncertain attempts, sc
 // Exercise result rendering and per-set editing with a minimal DOM.
 function fakeElement(){return {children:[],value:'',textContent:'',hidden:false,disabled:false,append(...x){this.children.push(...x);},replaceChildren(...x){this.children=x;},setAttribute(){},removeAttribute(){},load(){},play(){return Promise.resolve();}};}
 const uiElements=new Map();const ui=id=>{if(!uiElements.has(id))uiElements.set(id,fakeElement());return uiElements.get(id);};
-const resultCtx={document:{createElement:fakeElement,body:{classList:{remove(){}}}},$:ui,Option:class{constructor(label,value){this.label=label;this.value=value;}},summary,calorieEstimate,selectedSetIndex:0,currentSession:null,replayUrl:null,quickSessionId:null,
+const resultCtx={document:{createElement:fakeElement,body:{classList:{remove(){}}}},$:ui,Option:class{constructor(label,value){this.label=label;this.value=value;}},summary,calorieEstimate,formatCalories,selectedSetIndex:0,currentSession:null,replayUrl:null,quickSessionId:null,
  profileWeight:()=>null,renderReport(){},recordingExtension:()=>'webm',view(){},name:k=>k,time:s=>String(Math.round(s)),URL:{createObjectURL:()=>'',revokeObjectURL(){}},EXERCISES,
  async dbAction(mode,fn){return fn({put:()=>{}});},alert:m=>{throw Error(m);},setTimeout(){}};
 vm.createContext(resultCtx);
@@ -172,13 +172,16 @@ await ui('saveCorrection').onclick();assert.equal(uiSession.sets[1].reviewedCoun
 console.log('Passed: multi-set review renders and corrections apply to the selected set only.');
 
 
-import {formGrade,recordingOptions,recordingExtension,reportData} from './dist/presentation.mjs';
+import {formGrade,recordingOptions,recordingExtension,reportData,formatCalories} from './dist/presentation.mjs';
 assert.equal(formGrade([]).label,'Not assessed');
 assert.equal(formGrade([{form:{status:'not-assessable'}}]).label,'Not assessed');
 assert.equal(formGrade([{form:{status:'no-flags'}}]).label,'Excellent');
 assert.equal(formGrade(Array.from({length:4},(_,i)=>({form:{status:i===0?'review':'no-flags'}}))).label,'Good');
 assert.equal(formGrade([{form:{status:'review'}}]).label,'Poor');
 assert.equal(recordingOptions(t=>t==='video/mp4').mimeType,'video/mp4');
+assert.equal(recordingOptions(t=>t==='video/mp4').videoBitsPerSecond,1600000);
+assert.equal(recordingOptions(t=>t==='video/mp4',2200000).videoBitsPerSecond,2200000);
+assert.equal(formatCalories({low:.1,high:.3}),'0.1–0.3 kcal','Short sets stay visible instead of rounding to zero');
 assert.equal(recordingOptions(t=>t==='video/webm').mimeType,'video/webm');
 assert.equal(recordingExtension({type:'video/webm'}),'webm');
 assert.equal(recordingExtension({type:'video/quicktime'}),'mov');

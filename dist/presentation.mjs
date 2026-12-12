@@ -5,13 +5,18 @@ export function formGrade(attempts=[]){
  const ratio=flagged/assessed.length;
  return {label:ratio===0?'Excellent':ratio<=.25?'Good':'Poor',tone:ratio===0?'excellent':ratio<=.25?'good':'poor',note:flagged+' of '+assessed.length+' assessed attempts flagged · limited camera checks'};
 }
-export function recordingOptions(supported){
+export function recordingOptions(supported,videoBitsPerSecond=1600000){
  const mime=['video/mp4;codecs=avc1.42E01E','video/mp4','video/webm;codecs=vp8','video/webm'].find(supported);
- return mime?{mimeType:mime,videoBitsPerSecond:350000}:{videoBitsPerSecond:350000};
+ return mime?{mimeType:mime,videoBitsPerSecond}:{videoBitsPerSecond};
 }
 export function recordingExtension(blob){
  const type=blob?.type??'';
  return type.includes('mp4')?'mp4':type.includes('webm')?'webm':type.includes('quicktime')?'mov':'video';
+}
+export function formatCalories(estimate){
+ if(!estimate)return null;
+ const format=estimate.high<10?n=>n.toFixed(1):n=>String(Math.round(n));
+ return format(estimate.low)+'–'+format(estimate.high)+' kcal';
 }
 export function reportData(session){
  const sets=Array.isArray(session.sets)?session.sets:session.exercise!=='unknown'?[session]:[];
@@ -27,7 +32,7 @@ export async function reportCanvas(session,names,calories){
  text('buff scan',60,90,45,'#d2f36a');text(session.preview?'DEMO · ILLUSTRATIVE DATA':'WORKOUT REPORT',60,300,25,'#d2f36a');
  text('Every rep counts.',60,380,66);text(new Date(session.date).toLocaleString(),60,435,27,'#bac5b4');
  text(data.sets+' SETS',60,560,40);text(data.reps+' REPS',550,560,40);
- text(calories?Math.round(calories.low)+'–'+Math.round(calories.high)+' kcal':'Calories unavailable',60,650,43);
+ text(formatCalories(calories)||'Calories unavailable',60,650,43);
  text('Estimated counted-movement energy · rest excluded',60,700,24,'#a9b6a2');
  text('FORM · '+data.grade.label.toUpperCase(),60,790,38);
  text(data.grade.note,60,835,24,'#a9b6a2');
