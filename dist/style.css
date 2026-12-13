@@ -114,3 +114,21 @@ input:not([type=checkbox]),select{font-size:16px}
 .camera-wrap #hitFlash{position:absolute;top:24%;left:5%;width:90%;height:auto;pointer-events:none;z-index:3;border-radius:9px}
 #nextSet{position:absolute;z-index:6;bottom:46px;left:14px;background:#101210df;color:white;border:1px solid #ffffff60;border-radius:28px;height:46px;padding:0 16px}
 #highScore:not(:empty){padding:12px 0;font-weight:800;font-size:18px;border-bottom:1px solid #ccd3c5}
+
+/* Shared palette for recording, review, history and camera options. */
+:root{color-scheme:dark;--bg:#101210;--ink:#f6f8f3;--line:#343934;--muted:#b9c1b6;--green:#d5fa48;--panel:#1c201c}
+body,dialog{background:var(--bg);color:var(--ink)}
+.sidebar .nav,.quiet,.close,.heading p,.session p,.field-note,.quick-review>p,.exercise-guide>p,.exercise-guide .field-note,.tip,.tip b,dialog p,#downloadOriginal,.empty,.calorie-display small,.result-layout .field-note{color:var(--muted)}
+.sidebar .nav.active,.brand,.calorie-display,.session h3,.quick-review h2{color:var(--ink)}
+.sidebar .nav.active,.exercise-guide a,.exercise-card strong,.calorie-display span,.calorie-display strong,#highScore,.eyebrow{color:var(--green)}
+.sidebar .nav.active{background:transparent}
+.setup,.exercise-guide,.exercise-card,.outline,.candidate,.weight-input,input:not([type=checkbox]),select,#repTimeline button,.report-hero #downloadReport,.session .outline,.preview-bar{background:var(--panel);color:var(--ink);border-color:var(--line)}
+input::placeholder,#repTimeline small{color:#afb8ab;opacity:1}
+.quick-review,.session,.result-layout details,#result>.exercise-guide,.empty,#highScore:not(:empty){border-color:var(--line)}
+#scoreline{background:var(--panel)}
+.session .delete,.delete{color:#ff988e}
+dialog::backdrop{background:#000b}
+#qrCode{background:white;color:black;color-scheme:light}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--green);outline-offset:3px}
+body:not(.is-recording):has(#studio:not([hidden]) #cameraEmpty:not([hidden])) .brand{color:#101810}
+#enableCamera:focus-visible{outline:3px solid #101810;outline-offset:-5px}
