@@ -204,3 +204,12 @@ const events=comboTimeline([clip(5,'good','great','miss','excellent'),clip(16,'f
 assert.deepEqual(events.map(e=>e.combo),[1,2,0,1,1,2]);
 assert.equal(events[3].until,6.5);
 assert.equal(events[4].time,15);
+
+import {drawCombo as drawPop} from './dist/video-export.mjs';
+const drawn=[];
+const fakeCanvas=new Proxy({fillText:text=>drawn.push(text)},{get:(o,k)=>o[k]??(()=>{})});
+drawPop(fakeCanvas,{combo:3,tone:'great'},.2);
+assert.ok(drawn.includes('GREAT!'));
+drawn.length=0;
+drawPop(fakeCanvas,{combo:3,tone:'great'},.9);
+assert.deepEqual(drawn,['×3','COMBO']);

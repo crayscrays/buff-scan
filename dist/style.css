@@ -138,3 +138,20 @@ body:not(.is-recording):has(#studio:not([hidden]) #cameraEmpty:not([hidden])) .b
 .is-recording #cameraMessage{top:auto;bottom:102px;width:fit-content;margin:auto;text-align:center}
 .is-recording #cameraMessage:empty{display:none}
 .is-recording .live-foot{justify-content:center}
+
+#result #highScore{color:#d5fa48;font-size:15px;text-align:center;background:var(--panel);border:none;border-radius:0 0 12px 12px;padding:0 0 16px}
+#result #scoreline:has(+ #highScore:not(:empty)){border-radius:12px 12px 0 0}
+#result details{margin:0;padding:0;border:none;border-bottom:1px solid var(--line);background:none}
+#result summary{display:flex;align-items:center;gap:8px;cursor:pointer;min-height:54px;list-style:none;font:550 14px system-ui}
+#result summary::-webkit-details-marker{display:none}
+#result summary:after{content:'+';margin-left:auto;color:var(--muted);font-size:19px}
+#result details[open]>summary:after{content:'−'}
+#result details[open]{padding-bottom:16px}
+#result #calorieHeadline{margin-left:auto;color:var(--green);font-size:14px;text-align:right}
+#result #weightPanel summary:after{margin-left:0}
+#quickCalorie{font-size:13px;color:var(--muted)}
+#result .report-hero{margin:4px 0 10px;gap:0}
+#videoFormatNote:empty{display:none}
+#result .extras{order:3}
+#result .extras .primary{color:#101210}
+#hitFlash{background:transparent}

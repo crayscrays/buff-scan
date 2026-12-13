@@ -57,7 +57,7 @@ export async function exportReviewedVideo(session,calories,names,onProgress=()=>
    if(video.readyState>=2){const scale=Math.min(w/video.videoWidth,h/video.videoHeight),dw=video.videoWidth*scale,dh=video.videoHeight*scale;ctx.drawImage(video,(w-dw)/2,(h-dh)/2,dw,dh);}
    while(cursor+1<timeline.length&&timeline[cursor+1].time<=t)cursor++;
    const event=timeline[cursor];
-   if(event&&t<event.until){ctx.save();ctx.translate(60,54);drawCombo(ctx,event);ctx.restore();}
+   if(event&&t<event.until){ctx.save();ctx.translate(60,54);drawCombo(ctx,event,t-event.time);ctx.restore();}
    const set=session.sets?.find(s=>t>=s.start&&t<=s.end);
    if(set?.weight!=null){
     ctx.textAlign='center';ctx.font='bold 23px system-ui';ctx.fillStyle='#101914dc';ctx.fillRect(235,h-110,250,52);
@@ -90,7 +90,7 @@ export async function exportReviewedVideo(session,calories,names,onProgress=()=>
 }
 
 
-export function drawCombo(ctx,event){
+export function drawCombo(ctx,event,age){
  const {combo,tone}=event;
  const color=tone==='miss'?'#ff7565':tone==='poor'?'#ffbf68':'#d5fa48';
  ctx.save();
@@ -101,6 +101,16 @@ export function drawCombo(ctx,event){
  for(let i=0;i<10;i++){
   ctx.fillStyle=i<(combo?(combo-1)%10+1:0)?color:'#41463e';
   ctx.fillRect(180+i*41,27,36,22);
+ }
+ if(age>=0&&age<.85){
+  const ink={miss:'#ff796f',poor:'#ffa767',good:'#85d4ff',great:'#79ffd4',excellent:'#d5fa48',fantastic:'#ffdd59'};
+  const size=age < .09 ? .7+age*5:1+Math.max(0,.24-age);
+  ctx.globalAlpha=Math.min(1,(.85-age)/.23);
+  ctx.translate(300,124);ctx.scale(size,size);
+  ctx.font='italic 900 44px system-ui';ctx.textAlign='center';ctx.lineJoin='round';
+  const label=tone.toUpperCase()+(tone==='miss'?'':'!');
+  ctx.strokeStyle='#090b09';ctx.lineWidth=9;ctx.strokeText(label,0,12);
+  ctx.fillStyle=ink[tone]||color;ctx.fillText(label,0,12);
  }
  ctx.restore();
 }
