@@ -42,29 +42,80 @@ export async function exportReviewedVideo(session,calories,names,onProgress=()=>
  if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream)throw Error('This browser cannot export an updated video. Download the report card instead.');
  const video=document.createElement('video');video.playsInline=true;video.muted=true;video.preload='auto';const url=URL.createObjectURL(session.blob);video.src=url;
  const canvas=document.createElement('canvas');canvas.width=720;canvas.height=1280;const ctx=canvas.getContext('2d');
- let stream,recorder,raf=0,interval=0,parts=[];
+ let stream,recorder,raf=0,frameId,parts=[];
+ const timeline=session.recordingAnnotated?[]:comboTimeline(session.sets??[]);
+ let cursor=-1,lastProgress=-1;
  try{
-  await new Promise((resolve,reject)=>{video.onloadedmetadata=resolve;video.onerror=()=>reject(Error('The recording could not be opened for export.'));video.load();});
-  const duration=Number.isFinite(video.duration)?video.duration:session.duration;
-  stream=canvas.captureStream(24);recorder=new MediaRecorder(stream,recordingOptions(x=>MediaRecorder.isTypeSupported(x),2200000));
+  await new Promise((resolve,reject)=>{video.onloadeddata=resolve;video.onerror=()=>reject(Error('The recording could not be opened for export.'));video.load();});
+
+  stream=canvas.captureStream(30);recorder=new MediaRecorder(stream,recordingOptions(x=>MediaRecorder.isTypeSupported(x),1250000));
   recorder.ondataavailable=e=>{if(e.data.size)parts.push(e.data);};
   const paint=()=>{
    const t=video.currentTime,w=canvas.width,h=canvas.height;
    if(t>=session.duration){drawFinalCard(ctx,w,h,session,calories,names);return;}
    ctx.fillStyle='#101914';ctx.fillRect(0,0,w,h);
    if(video.readyState>=2){const scale=Math.min(w/video.videoWidth,h/video.videoHeight),dw=video.videoWidth*scale,dh=video.videoHeight*scale;ctx.drawImage(video,(w-dw)/2,(h-dh)/2,dw,dh);}
-   const sets=session.sets??(session.exercise&&session.exercise!=='unknown'?[session]:[]);
-   const set=sets.find(s=>t>=(s.start??0)&&t<=(s.end??session.duration));
-   if(set){const index=sets.indexOf(set);ctx.fillStyle='#101914d9';ctx.fillRect(15,h-120,w-30,90);ctx.textAlign='center';ctx.fillStyle='#fff';ctx.font='bold 23px sans-serif';ctx.fillText('SET '+(index+1)+' · '+(names[set.exercise]||set.exercise),w/2,h-82,w-42);ctx.fillStyle='#d2f36a';ctx.fillText(set.weight==null?'Weight unknown':set.weight+' '+set.unit+' · '+(set.weightBasis||'unconfirmed'),w/2,h-43,w-42);}
+   while(cursor+1<timeline.length&&timeline[cursor+1].time<=t)cursor++;
+   const event=timeline[cursor];
+   if(event&&t<event.until){ctx.save();ctx.translate(60,54);drawCombo(ctx,event);ctx.restore();}
+   const set=session.sets?.find(s=>t>=s.start&&t<=s.end);
+   if(set?.weight!=null){
+    ctx.textAlign='center';ctx.font='bold 23px system-ui';ctx.fillStyle='#101914dc';ctx.fillRect(235,h-110,250,52);
+    ctx.fillStyle='#fff';ctx.fillText('SET '+(session.sets.indexOf(set)+1)+'  ·  '+set.weight+' '+set.unit+(set.weightBasis==='per-dumbbell'?' each':''),w/2,h-76,235);
+   }
   };
   paint();recorder.start(1000);
-  const ended=new Promise((resolve,reject)=>{video.onended=resolve;video.onerror=()=>reject(Error('Playback stopped during export.'));});
-  interval=setInterval(()=>{paint();onProgress(Math.min(99,Math.round(video.currentTime/Math.max(duration,1)*100)));},42);
-  await video.play();await ended;clearInterval(interval);interval=0;
-  if(!session.recordingAnnotated){drawFinalCard(ctx,720,1280,session,calories,names);await new Promise(resolve=>setTimeout(resolve,3500));}
+  const ended=new Promise((resolve,reject)=>{video.onended=resolve;recorder.onerror=()=>reject(Error("Video encoding failed. Download the original or retry."));video.onerror=()=>reject(Error('Playback stopped during export.'));});
+  let lastTime=-1;
+  const frame=(_now,metadata)=>{
+   if(video.ended)return;
+   if(metadata||video.currentTime!==lastTime){
+    lastTime=video.currentTime;paint();
+    const percent=Math.min(99,Math.round(lastTime/Math.max(session.duration,1)*100));
+    if(percent!==lastProgress){lastProgress=percent;onProgress(percent);}
+   }
+   if(video.requestVideoFrameCallback)frameId=video.requestVideoFrameCallback(frame);
+   else raf=requestAnimationFrame(frame);
+  };
+  await video.play();frame();await ended;
+  if(!session.recordingAnnotated){
+   const card=()=>drawFinalCard(ctx,720,1280,session,calories,names);
+   card();await new Promise(resolve=>setTimeout(resolve,3500));card();
+   await new Promise(resolve=>setTimeout(resolve,80));
+  }
   await new Promise(resolve=>{recorder.onstop=resolve;recorder.stop();});
   if(!parts.length)throw Error('The browser produced an empty video.');
   return new Blob(parts,{type:recorder.mimeType});
- }finally{clearInterval(interval);cancelAnimationFrame(raf);video.pause();if(recorder?.state==='recording')recorder.stop();stream?.getTracks().forEach(track=>track.stop());URL.revokeObjectURL(url);}
+ }finally{if(frameId!=null)video.cancelVideoFrameCallback?.(frameId);cancelAnimationFrame(raf);video.pause();if(recorder?.state==='recording')recorder.stop();stream?.getTracks().forEach(track=>track.stop());URL.revokeObjectURL(url);}
 }
 
+
+export function drawCombo(ctx,event){
+ const {combo,tone}=event;
+ const color=tone==='miss'?'#ff7565':tone==='poor'?'#ffbf68':'#d5fa48';
+ ctx.save();
+ ctx.fillStyle='#090b09';ctx.fillRect(0,0,600,76);
+ ctx.fillStyle=color;ctx.textAlign='left';ctx.font='900 30px system-ui';
+ ctx.fillText('×'+combo,16,49);
+ ctx.font='bold 17px system-ui';ctx.fillStyle='#fff';ctx.fillText('COMBO',94,45);
+ for(let i=0;i<10;i++){
+  ctx.fillStyle=i<(combo?(combo-1)%10+1:0)?color:'#41463e';
+  ctx.fillRect(180+i*41,27,36,22);
+ }
+ ctx.restore();
+}
+
+// Compute once per export. Only show hits after their recorded end time.
+export function comboTimeline(sets){
+ const events=[];
+ for(const set of sets){
+  let combo=0;
+  for(const a of set.attempts??[]){
+   if(!a.hit)continue;
+   const tone=a.hit.tone;
+   combo=['poor','miss'].includes(tone)?0:combo+1;
+   events.push({time:a.end,until:Math.min(a.end+7,(set.end??a.end)+1.5),combo,tone});
+  }
+ }
+ return events;
+}

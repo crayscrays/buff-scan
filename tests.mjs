@@ -197,3 +197,10 @@ const saved=work.sets.length;
 for(let i=0;i<150;i++){work.update({side:11,elbow:i%2?170:162,knee:NaN,upperVisible:true,lowerVisible:false,upright:true,horizontal:false,elbowLow:true},wt);wt+=.05;}
 assert.equal(work.sets.length,saved+1);
 addCurls();assert.equal(work.current.reps.length,2);
+
+import {comboTimeline} from './dist/video-export.mjs';
+const clip=(end,...tones)=>({end,attempts:tones.map((tone,i)=>({end:end-tones.length+i+1,hit:{tone}}))});
+const events=comboTimeline([clip(5,'good','great','miss','excellent'),clip(16,'fantastic','good')]);
+assert.deepEqual(events.map(e=>e.combo),[1,2,0,1,1,2]);
+assert.equal(events[3].until,6.5);
+assert.equal(events[4].time,15);

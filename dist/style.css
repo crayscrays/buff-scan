@@ -132,3 +132,9 @@ dialog::backdrop{background:#000b}
 button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--green);outline-offset:3px}
 body:not(.is-recording):has(#studio:not([hidden]) #cameraEmpty:not([hidden])) .brand{color:#101810}
 #enableCamera:focus-visible{outline:3px solid #101810;outline-offset:-5px}
+
+.camera-wrap #hitFlash{top:max(12px,env(safe-area-inset-top));left:5%;width:90%;height:auto}
+.is-recording .camera-bottom,.is-recording .camera-top:has(~ #hitFlash:not([hidden])),.is-recording #phaseLabel{display:none}
+.is-recording #cameraMessage{top:auto;bottom:102px;width:fit-content;margin:auto;text-align:center}
+.is-recording #cameraMessage:empty{display:none}
+.is-recording .live-foot{justify-content:center}
