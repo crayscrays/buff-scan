@@ -35,3 +35,35 @@ header{height:36px}.breadcrumb{color:#6c766a;font-size:11px}.heading{margin:24px
 .quick-review{border-radius:14px;padding:20px;margin-bottom:16px}.quick-review h2{font-size:18px}.quick-review>p{color:#576353}.quick-set{grid-template-columns:minmax(0,1fr) 88px 62px}.calorie-display{border-radius:12px;padding:17px 19px}.calorie-display strong{font-size:30px}
 .report-hero{display:flex;flex-direction:column;gap:7px}.report-hero #downloadVideo{order:0;background:#1c2b20;color:#fff;min-height:58px;font-size:16px}.report-hero #videoFormatNote{order:1;margin:0 0 13px}.report-hero #reportPreview{order:2;border-radius:12px}.report-hero #downloadReport{order:3;background:#ebf1e3;color:#263823}.report-hero #reportStatus{order:4}.report-hero #downloadOriginal{order:5}.report-hero #anotherSet{order:6}.result-layout{gap:10px}.replay-details,.result-card,.exercise-guide,.setup{border-radius:12px}.exercise-guide{margin:9px 0}.training-guide{margin-top:9px}footer{opacity:.7}
 @media(max-width:400px){.heading h1{font-size:34px}.camera-wrap{height:405px}.quick-set{grid-template-columns:minmax(0,1fr) 77px 55px}}
+
+#tips{display:none}
+#options{padding:16px;max-height:85dvh}
+#options form{text-align:right}
+#options button{min-height:44px}
+body:not(.is-recording):has(#studio:not([hidden]) #cameraEmpty:not([hidden])){
+ --pad:max(20px,5vw);
+ background:#d5fa48;color:#101810;
+ & header,& .nav.active,& .heading,& .camera-top,& footer,& .workspace>.setup,& #studio>.exercise-guide{display:none}
+ & .sidebar{position:absolute;inset:env(safe-area-inset-top) 0 auto;max-width:none;padding:16px var(--pad);z-index:8;pointer-events:none}
+ & .brand{font:bold 23px system-ui;letter-spacing:-1.5px}
+ & .brandmark{display:none}
+ & .nav,& #tips,& #uploadTrigger{display:flex;align-items:center;justify-content:center;pointer-events:auto;background:none;border:0;color:#101810;font:600 15px system-ui;text-decoration:none;padding:0;min-height:48px}
+ & .nav span{font-size:15px}
+ & main{padding:0;max-width:none}
+ & .camera-wrap{height:100vh;height:100dvh;border-radius:0;background:transparent;color:inherit}
+ & #camera,& #overlay{visibility:hidden}
+ & #cameraEmpty{inset:0}
+ & #enableCamera{position:absolute;inset:0;background:transparent;border:0;display:flex;flex-direction:column;justify-content:center;gap:1.8dvh;color:#101810;padding:0;touch-action:manipulation}
+ & #enableCamera svg{width:min(71vw,39dvh,360px);transition:transform .15s}
+ & #enableCamera:active svg{transform:scale(.94)}
+ & #enableCamera strong{font:900 min(20vw,11dvh,100px)/1 system-ui;letter-spacing:-.08em;margin-right:.08em}
+ & #enableCamera span{font:500 16px system-ui}
+ & #tips,& #uploadTrigger{position:absolute;bottom:calc(16px + env(safe-area-inset-bottom));z-index:4}
+ & #tips{right:var(--pad)}
+ & #uploadTrigger{left:var(--pad)}
+ & #status:not(:empty){position:absolute;bottom:calc(72px + env(safe-area-inset-bottom));left:5%;width:90%;background:#17251e;color:white;padding:12px;border-radius:10px;overflow:auto;max-height:22dvh}
+ & .preview-bar{position:fixed;bottom:72px;left:50%;transform:translateX(-50%);width:min(94%,380px);margin:0}
+}
+@media(max-height:500px){#cameraEmpty #enableCamera svg{width:24dvh}}
+
+.is-recording #cameraEmpty{display:none}

@@ -31,7 +31,7 @@ function status(message){$('status').textContent=message;$('cameraMessage').text
 function time(s){return `${Math.floor(s/60).toString().padStart(2,'0')}:${Math.floor(s%60).toString().padStart(2,'0')}`;}
 function name(key){return key==='mixed'?'Multiple exercises':EXERCISES[key]||'Unclassified movement';}
 function clock(){return source==='upload'?$('camera').currentTime:(performance.now()-started)/1000;}
-function view(id){for(const v of ['studio','history','result'])$(v).hidden=v!==id;document.querySelectorAll('.nav').forEach(b=>b.classList.toggle('active',b.dataset.view===id));$('pageTitle').textContent=id==='history'?'My sessions':id==='result'?'Set breakdown':'Workout studio';if(id==='history')renderHistory();}
+function view(id){if(id==='studio'&&!active&&!loading){$('cameraEmpty').hidden=false;$('status').textContent='';}for(const v of ['studio','history','result'])$(v).hidden=v!==id;document.querySelectorAll('.nav').forEach(b=>b.classList.toggle('active',b.dataset.view===id));$('pageTitle').textContent=id==='history'?'My sessions':id==='result'?'Set breakdown':'Workout studio';if(id==='history')renderHistory();}
 for(const b of document.querySelectorAll('[data-view]'))b.onclick=()=>{if(active||loading||finishing){status('Finish or cancel the current recording first.');return;}view(b.dataset.view);};
 function script(src){return new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=src;s.onload=resolve;s.onerror=()=>{s.remove();reject(Error('Model download failed. Check your connection and retry.'));};document.head.append(s);});}
 async function loadModels(){
@@ -97,7 +97,7 @@ async function cameraOn(){if(active||loading||finishing)return;loading=true;cons
  const devices=await navigator.mediaDevices.enumerateDevices(),selected=stream.getVideoTracks()[0].getSettings().deviceId;
  $('cameraSelect').replaceChildren(...devices.filter(d=>d.kind==='videoinput').map((d,i)=>{const o=new Option(d.label||`Camera ${i+1}`,d.deviceId);o.selected=d.deviceId===selected;return o;}));
  await loadModels();if(startupRun!==run||!stream)return;await begin();
- }catch(e){active=false;stopPaint();releaseCamera();$('cameraEmpty').hidden=false;$('cameraState').textContent='CAMERA OFF';status(e.name==='NotAllowedError'?'Camera access was blocked. Allow camera access in this site’s browser settings, then retry.':e.name==='NotFoundError'?'No camera found on this device. Try uploading a video.':e.name==='NotReadableError'?'Camera is busy. Close other apps using it, then retry.':`Startup failed: ${e.message}. Tap Open camera to retry.`);}finally{loading=false;if(!active)controls(false);}}
+ }catch(e){active=false;stopPaint();releaseCamera();$('cameraEmpty').hidden=false;$('cameraState').textContent='CAMERA OFF';status(e.name==='NotAllowedError'?'Camera access was blocked. Allow camera access in this site’s browser settings, then retry.':e.name==='NotFoundError'?'No camera found on this device. Try uploading a video.':e.name==='NotReadableError'?'Camera is busy. Close other apps using it, then retry.':`Startup failed: ${e.message}. Tap Start to retry.`);}finally{loading=false;if(!active)controls(false);}}
 async function begin(){
  workout=new Workout();engine=workout.current;poseSamples=[];lastSample=-1;evidence=new WeightEvidence();chunks=[];bytes=0;recordingError=false;recorder=null;recordCanvas=null;hitEvent=null;seenHits=new Set();recordingAnnotated=false;lastOCR=-10;lastFrame=-1;latestPoints=null;run++;
  if(source==='camera'&&!window.MediaRecorder)throw Error('This browser cannot record video. Try Chrome or Safari.');
@@ -339,3 +339,14 @@ if(new URLSearchParams(location.search).get('preview')==='1'){
  $('bodyKg').oninput=renderCalories; // Demo inputs never update the real profile.
  previewStart();
 }
+
+const options=$('options');
+$('tips').onclick=()=>{
+ for(const item of document.querySelectorAll('#studio .setup,#studio .exercise-guide, header #qrOpen')){
+  const marker=document.createComment('guide');
+  item.before(marker);
+  options.append(item);
+  options.addEventListener('close',()=>marker.replaceWith(item),{once:true});
+ }
+ options.showModal();
+};
