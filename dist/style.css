@@ -111,4 +111,6 @@ input:not([type=checkbox]),select{font-size:16px}
 .session .outline{margin:0;background:#101210;color:white;border-radius:30px;font-size:14px}
 .session .delete{min-height:44px;font-size:13px}
 
-.is-recording:has(#cameraMessage[hidden]) .status-line{display:block;color:white}
+.camera-wrap #hitFlash{position:absolute;top:24%;left:5%;width:90%;height:auto;pointer-events:none;z-index:3;border-radius:9px}
+#nextSet{position:absolute;z-index:6;bottom:46px;left:14px;background:#101210df;color:white;border:1px solid #ffffff60;border-radius:28px;height:46px;padding:0 16px}
+#highScore:not(:empty){padding:12px 0;font-weight:800;font-size:18px;border-bottom:1px solid #ccd3c5}

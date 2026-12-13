@@ -25,3 +25,20 @@ export function hitCounts(sets){
  for(const set of sets)for(const attempt of set.attempts??[])counts[attempt.hit?.label??'MISS']++;
  return counts;
 }
+
+
+const rewards={miss:0,poor:25,good:50,great:75,excellent:100,fantastic:150};
+export function score(sets){
+ let total=0,best=0,combo=0,gain=0;
+ for(const set of sets){
+  combo=0;
+  for(const a of set.attempts??[]){
+   const base=rewards[a.hit?.tone]??0;
+   combo=base>=50?combo+1:0;
+   best=Math.max(best,combo);
+   gain=base+Math.min(10,Math.max(0,combo-1))*5;
+   total+=gain;
+  }
+ }
+ return {total,best,combo,gain};
+}

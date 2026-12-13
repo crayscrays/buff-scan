@@ -157,7 +157,7 @@ console.log('Passed: automatic multiple sets, partial and uncertain attempts, sc
 // Exercise result rendering and per-set editing with a minimal DOM.
 function fakeElement(){return {children:[],value:'',textContent:'',hidden:false,disabled:false,append(...x){this.children.push(...x);},replaceChildren(...x){this.children=x;},setAttribute(){},removeAttribute(){},load(){},play(){return Promise.resolve();}};}
 const uiElements=new Map();const ui=id=>{if(!uiElements.has(id))uiElements.set(id,fakeElement());return uiElements.get(id);};
-const resultCtx={document:{createElement:fakeElement,body:{classList:{remove(){}}}},$:ui,Option:class{constructor(label,value){this.label=label;this.value=value;}},summary,calorieEstimate,formatCalories,selectedSetIndex:0,currentSession:null,replayUrl:null,quickSessionId:null,
+const resultCtx={score:arcadeScore,document:{createElement:fakeElement,body:{classList:{remove(){}}}},$:ui,Option:class{constructor(label,value){this.label=label;this.value=value;}},summary,calorieEstimate,formatCalories,selectedSetIndex:0,currentSession:null,replayUrl:null,quickSessionId:null,
  profileWeight:()=>null,renderReport(){},recordingExtension:()=>'webm',view(){},name:k=>k,time:s=>String(Math.round(s)),URL:{createObjectURL:()=>'',revokeObjectURL(){}},EXERCISES,
  async dbAction(mode,fn){return fn({put:()=>{}});},alert:m=>{throw Error(m);},setTimeout(){}};
 vm.createContext(resultCtx);
@@ -187,3 +187,13 @@ assert.equal(recordingExtension({type:'video/webm'}),'webm');
 assert.equal(recordingExtension({type:'video/quicktime'}),'mov');
 assert.equal(reportData(uiSession).reps,4,'Report totals include corrected per-set counts');
 console.log('Passed: limited form grades, honest container selection and report totals.');
+
+
+import {score as arcadeScore} from './dist/hits.mjs';
+const round=(...tones)=>({attempts:tones.map(tone=>({hit:{tone}}))});
+assert.deepEqual(arcadeScore([round('good','great','miss','good'),round('excellent')]),{total:280,best:2,combo:1,gain:100});
+addCurls();
+const saved=work.sets.length;
+for(let i=0;i<150;i++){work.update({side:11,elbow:i%2?170:162,knee:NaN,upperVisible:true,lowerVisible:false,upright:true,horizontal:false,elbowLow:true},wt);wt+=.05;}
+assert.equal(work.sets.length,saved+1);
+addCurls();assert.equal(work.current.reps.length,2);

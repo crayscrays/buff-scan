@@ -1,5 +1,5 @@
 import {recordingOptions,formatCalories} from './presentation.mjs';
-import {hitCounts} from './hits.mjs';
+import {score,hitCounts} from './hits.mjs?v=combo3';
 
 export function reviewValues(sets,weights,bodyKg){
  if(weights.length!==sets.length)throw Error('Review every detected set.');
@@ -20,7 +20,7 @@ export function drawFinalCard(ctx,w,h,session,calories,names){
  ctx.textAlign='center';ctx.fillStyle='#d2f36a';ctx.font='bold 25px sans-serif';ctx.fillText('buff scan',w/2,105);
  ctx.fillStyle='#fff';ctx.font='bold 28px sans-serif';ctx.fillText('WORKOUT COMPLETE',w/2,158);
  ctx.font='16px sans-serif';ctx.fillText(sets.length+' sets · '+sets.reduce((n,s)=>n+(s.reviewedCount??s.reps.length),0)+' reps',w/2,190);
- let y=232;for(let i=0;i<Math.min(sets.length,5);i++){
+ const game=score(sets);ctx.fillStyle='#d5fa48';ctx.fillText(game.total+' PTS   /   BEST ×'+game.best,w/2,215);let y=244;for(let i=0;i<Math.min(sets.length,5);i++){
   const s=sets[i],label=(names[s.exercise]||s.exercise||'Exercise')+' · '+(s.weight==null?'weight unknown':s.weight+' '+s.unit+' '+(s.weightBasis==='per-dumbbell'?'each':s.weightBasis==='total-load'?'total':''));
   ctx.font='14px sans-serif';ctx.fillStyle='#eff3e9';ctx.fillText('SET '+(i+1)+'  '+label,w/2,y,w-28);y+=25;
  }
@@ -67,3 +67,4 @@ export async function exportReviewedVideo(session,calories,names,onProgress=()=>
   return new Blob(parts,{type:recorder.mimeType});
  }finally{clearInterval(interval);cancelAnimationFrame(raf);video.pause();if(recorder?.state==='recording')recorder.stop();stream?.getTracks().forEach(track=>track.stop());URL.revokeObjectURL(url);}
 }
+

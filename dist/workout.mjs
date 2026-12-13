@@ -1,4 +1,4 @@
-import {AutoSet} from './auto-engine.mjs';
+import {AutoSet} from './auto-engine.mjs?v=combo3';
 export class Workout{
  constructor(){this.current=new AutoSet();this.sets=[];}
  update(f,t){this.tick(t);return this.current.update(f,t);}
@@ -49,3 +49,4 @@ export function summary(sets){
  return {sets:sets.length,full:attempts.filter(a=>a.quality==='full').length,partial:attempts.filter(a=>a.quality==='partial').length,uncertain:attempts.filter(a=>a.quality==='uncertain').length,
  noFlags:attempts.filter(a=>a.form?.status==='no-flags').length,review:attempts.filter(a=>a.form?.status==='review').length,notAssessed:attempts.filter(a=>!a.form||a.form.status==='not-assessable').length};
 }
+

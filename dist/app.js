@@ -1,9 +1,9 @@
 import {formGrade,recordingOptions,recordingExtension,reportData,reportCanvas,formatCalories} from './presentation.mjs';
-import {hitForAttempt,newHits,hitCounts} from './hits.mjs';
-import {reviewValues,exportReviewedVideo} from './video-export.mjs';
+import {score,hitForAttempt,newHits,hitCounts} from './hits.mjs?v=combo3';
+import {reviewValues,exportReviewedVideo} from './video-export.mjs?v=combo3';
 import {TRAINING_LABELS,makeSample,trainBaseline} from './training.mjs';
-import {Workout,formAssessment,calorieEstimate,summary} from './workout.mjs';
-import {PATTERNS,EXERCISES,AutoSet,WeightEvidence,bodyFeatures,dominantColor} from './auto-engine.mjs';
+import {Workout,formAssessment,calorieEstimate,summary} from './workout.mjs?v=combo3';
+import {PATTERNS,EXERCISES,AutoSet,WeightEvidence,bodyFeatures,dominantColor} from './auto-engine.mjs?v=combo3';
 const $=id=>document.getElementById(id);
 // One catalog drives recognition names, the guide and post-session corrections.
 for(const [key,pattern] of Object.entries(PATTERNS)){
@@ -40,7 +40,7 @@ async function loadModels(){
 }
 
 async function getOCR(){if(!ocrPromise)ocrPromise=(async()=>{if(!window.Tesseract)await script('https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/tesseract.min.js');ocrWorker=await Tesseract.createWorker('eng',1);return ocrWorker;})().catch(e=>{ocrPromise=null;throw e;});return ocrPromise;}
-function releaseCamera(){cancelAnimationFrame(raf);clearInterval(timer);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;$('camera').pause();$('camera').srcObject=null;wakeLock?.release().catch(()=>{});wakeLock=null;$('liveDot').classList.remove('on');$('stopSet').hidden=true;$('disconnect').hidden=true;}
+function releaseCamera(){$('nextSet').hidden=true;cancelAnimationFrame(raf);clearInterval(timer);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;$('camera').pause();$('camera').srcObject=null;wakeLock?.release().catch(()=>{});wakeLock=null;$('liveDot').classList.remove('on');$('stopSet').hidden=true;$('disconnect').hidden=true;}
 function stopPaint(){cancelAnimationFrame(paintRaf);paintRaf=0;recordStream?.getTracks().forEach(track=>track.stop());recordStream=null;}
 function drawVideoFrame(){
  if(!recordCanvas)return;
@@ -53,22 +53,38 @@ function drawVideoFrame(){
  c.fillStyle='#101914bb';c.fillRect(16,16,w-32,55);
  c.fillStyle='#d2f36a';c.font='bold 23px sans-serif';c.fillText('buff scan',30,52);
  if(workout){c.fillStyle='#fff';c.font='18px sans-serif';c.textAlign='right';c.fillText((engine.exercise?name(engine.exercise):'Finding exercise')+' · '+workout.reps.length+' reps',w-30,52);c.textAlign='left';}
- if(hitEvent&&clock()-hitEvent.time<1.3){
-  const colors={miss:'#f39487',poor:'#f39487',good:'#f5d17d',great:'#e7ed8a',excellent:'#d2f36a',fantastic:'#a7ffda'};
-  c.fillStyle='#101914cc';c.fillRect(38,h*.58-78,w-76,159);
-  c.textAlign='center';c.fillStyle=colors[hitEvent.tone]||'#fff';c.font='900 54px sans-serif';c.fillText(hitEvent.label+'!',w/2,h*.58+5,w-94);
-  c.fillStyle='#fff';c.font='20px sans-serif';c.fillText(hitEvent.reason,w/2,h*.58+47,w-94);c.textAlign='left';
- }
+ if(hitEvent&&engine.exercise)drawCombo(c,workout.sets.length+1,clock()-hitEvent.time);
 }
 function paintRecording(now){if(!active)return;if(now-paintTime>=40){paintTime=now;try{drawVideoFrame();}catch{}}paintRaf=requestAnimationFrame(paintRecording);}
+function drawCombo(c,n,age){
+ const {combo,total,gain,label,tone}=hitEvent;
+ const color={miss:'#ff7565',poor:'#ffac68',good:'#91deff',great:'#83ffcc',excellent:'#d5fa48',fantastic:'#ffd552'}[tone];
+ const flash=Math.max(0,1-age*3);
+ c.save();
+ if(c.canvas===recordCanvas)c.translate(60,115);
+ c.fillStyle='#080909e8';c.fillRect(0,0,600,116);
+ c.fillStyle='#fff';c.font='bold 21px system-ui';c.textAlign='left';
+ c.fillText('SET '+n,18,33);c.fillText(total+' PTS',170,33);
+ c.fillStyle=color;c.font='900 '+(36+Math.round(9*flash))+'px system-ui';
+ c.fillText('×'+combo+' COMBO',16,78,235);
+ c.textAlign='right';c.font='800 26px system-ui';
+ c.fillText(label,582,41);c.fillText('+'+gain,582,78);
+ for(let i=0;i<10;i++){
+  c.fillStyle=i<(combo?(combo-1)%10+1:0)?color:'#383b39';
+  c.fillRect(18+i*57,94,51,10);
+ }
+ c.restore();
+}
 function checkHits(t){
  const sets=[...workout.sets,...(engine.exercise?[{exercise:engine.exercise,start:engine.startedAt,attempts:engine.attempts}]:[])];
  for(const event of newHits(sets,seenHits)){
   const assessment=formAssessment(poseSamples,event.exercise,event.attempt);
   Object.assign(event.attempt,{form:assessment,hit:hitForAttempt(event.attempt,event.exercise,assessment)});
-  hitEvent={...event.attempt.hit,time:t};$('hitFlash').textContent=hitEvent.label+'!';$('hitFlash').dataset.tone=hitEvent.tone;
+  hitEvent={...event.attempt.hit,...score(sets),time:t};
  }
- $('hitFlash').hidden=!hitEvent||t-hitEvent.time>=1.3;
+ if(!engine.exercise)hitEvent=null;
+ $('hitFlash').hidden=!hitEvent;
+ if(hitEvent)drawCombo($('hitFlash').getContext('2d'),sets.length,t-hitEvent.time);
 }
 async function showVideoSummary(sets){
  const counts=hitCounts(sets);
@@ -78,7 +94,7 @@ async function showVideoSummary(sets){
   c.textAlign='center';c.fillStyle='#d2f36a';c.font='bold 24px sans-serif';c.fillText('buff scan',w/2,h*.18);
   c.fillStyle='#fff';c.font='bold 28px sans-serif';c.fillText('WORKOUT COMPLETE',w/2,h*.29);
   c.font='14px sans-serif';c.fillText(sets.length+' sets · '+sets.reduce((n,s)=>n+s.reps.length,0)+' full reps',w/2,h*.34);
-  const labels=Object.keys(counts);for(let i=0;i<labels.length;i++){
+  const game=score(sets);c.font='bold 24px sans-serif';c.fillText(game.total+' PTS   /   BEST ×'+game.best,w/2,h*.39);const labels=Object.keys(counts);for(let i=0;i<labels.length;i++){
    const y=h*.43+i*31;c.fillStyle=i>3?'#d2f36a':'#fff';c.font='bold 17px sans-serif';c.textAlign='left';c.fillText(labels[i],w*.18,y);c.textAlign='right';c.fillText(String(counts[labels[i]]),w*.82,y);
   }
   const calories=calorieEstimate(sets,profileWeight());c.fillStyle='#d2f36a';c.font='bold 38px sans-serif';c.textAlign='center';c.fillText(formatCalories(calories)||'Add body weight for kcal',w/2,h*.78,w-40);
@@ -115,7 +131,7 @@ async function begin(){
  $('ocrStatus').textContent='Reading visible labels automatically. Suggestions are editable afterward.';ocrUnavailable=false;
  if(source==='upload')await $('camera').play();
  if(navigator.wakeLock)try{wakeLock=await navigator.wakeLock.request('screen');}catch{}
- status('Recording. Do two full reps to establish a set; rest for 10 seconds to separate sets. Tap Finish & review when done.');
+ status('Recording. Do two full reps to establish a set; rest for 7 seconds to separate sets. Tap Finish & review when done.');
  timer=setInterval(()=>{if(!active)return;const t=clock();$('elapsed').textContent=time(t);if(t>=180)finishSet('Three-minute recording limit reached.');else {workout.tick(t);engine=workout.current;captureSetWeights();checkHits(t);updateLiveHUD();}},250);
  loop();
 }
@@ -141,7 +157,7 @@ function loop(){if(!active)return;const v=$('camera'),now=performance.now();if(v
  if(points&&f){scanWeight(points,t);}
  const reps=workout.reps;$('repCount').textContent=reps.length;$('detectedExercise').textContent=engine.exercise?name(engine.exercise):workout.sets.length?'Rest · ready for next set':'Comparing joint movement…';$('classifierStatus').textContent=engine.exercise?'Matched repeated joint-angle cycles':Object.entries(engine.counters).map(([key,c])=>`${name(key)}: ${c.reps.filter(r=>t-r.end<20).length}/2`).join(' · ');$('cameraMessage').textContent=!f?$('trackingStatus').textContent:engine.exercise?`${name(engine.exercise)} · Set ${workout.sets.length+1} · ${engine.reps.length} reps`:'Recording · skeleton tracked. Do two complete cycles. See the supported-exercise guide below. Finish & review saves even unmatched movement.';$('phaseLabel').textContent=engine.exercise?'Full reps detected':'Two full reps establish a set';$('tempo').textContent=reps.length?`${(reps.reduce((s,r)=>s+r.duration,0)/reps.length).toFixed(1)}s`:'—';
  updateLiveHUD();
- if(engine.exercise){$('cameraState').textContent='RECORDING · SET DETECTED';}
+ 
  }catch(e){finishSet(`Tracking stopped: ${e.message}`);return;}}
  if(active)raf=requestAnimationFrame(loop);
 }
@@ -156,7 +172,7 @@ async function finishSet(reason='Finished manually.'){
  const generatedVideo=!!recorder&&!recordingError&&chunks.length>0;
  if(generatedVideo)blob=new Blob(chunks,{type:recorder.mimeType});
  stopPaint();releaseCamera();controls(false);$('stopSet').disabled=false;
- currentSession={id:crypto.randomUUID(),date:new Date().toISOString(),exercise:workout.sets.length===1?workout.sets[0].exercise:workout.sets.length?'mixed':'unknown',weight:weight?.value??null,unit:weight?.unit||'kg',weightSource:weight?'visible-label':'unknown',weightBasis:'unconfirmed',weightEvidence:weight,reviewedCount:null,duration,reps:workout.reps,sets:workout.sets,poseSamples,poster,bodyKg:profileWeight(),blob,recordingAnnotated:generatedVideo&&recordingAnnotated,source,sourceFilename:source==='upload'?uploadedBlob?.name??null:null,reason,recognition:'Pose joint movement templates v3; limited heuristic form observations'};
+ currentSession={id:crypto.randomUUID(),date:new Date().toISOString(),exercise:workout.sets.length&&workout.sets.every(x=>x.exercise===workout.sets[0].exercise)?workout.sets[0].exercise:workout.sets.length?'mixed':'unknown',weight:weight?.value??null,unit:weight?.unit||'kg',weightSource:weight?'visible-label':'unknown',weightBasis:'unconfirmed',weightEvidence:weight,reviewedCount:null,duration,reps:workout.reps,sets:workout.sets,poseSamples,poster,bodyKg:profileWeight(),blob,recordingAnnotated:generatedVideo&&recordingAnnotated,source,sourceFilename:source==='upload'?uploadedBlob?.name??null:null,reason,recognition:'Pose joint movement templates v3; limited heuristic form observations'};
  try{await dbAction('readwrite',s=>s.put(currentSession));}catch{alert('Device storage is unavailable or full. Download your recording and breakdown to keep them.');}
  chunks=[];finishing=false;selectedSetIndex=0;showResult(currentSession);updateCount();status(reason);
 }
@@ -205,6 +221,8 @@ function showResult(session){
  if(selectedSetIndex>=sets.length)selectedSetIndex=0;
  const target=reviewTarget();
  quickReview(session);
+ const game=score(sets);
+ $('highScore').textContent=game.total?game.total+' pts   /   Best combo ×'+game.best:'';
  $('workoutTitle').textContent=name(session.exercise);
  $('resultSubtitle').textContent=new Date(session.date).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});
  $('scoreline').replaceChildren(stat('Reps',sets.reduce((n,s)=>n+(s.reviewedCount??s.reps.length),0)),stat('Sets',totals.sets),stat('Duration',time(session.duration)));
@@ -297,11 +315,20 @@ function saveProfileWeight(value){$('profileKg').value=value;try{if(profileWeigh
 try{$('profileKg').value=localStorage.getItem('buff-scan-body-kg')??'';}catch{}
 $('profileKg').oninput=()=>saveProfileWeight($('profileKg').value);
 function workoutPoster(){try{const v=$('camera');if(v.readyState<2||!v.videoWidth)return null;return crop([0,0,v.videoWidth,v.videoHeight],720).toDataURL('image/jpeg',.65);}catch{return null;}}
+$('nextSet').onclick=()=>{
+ if(!active||!engine.exercise)return;
+ workout.close(clock(),'Manual split');engine=workout.current;captureSetWeights();
+ hitEvent=null;$('hitFlash').hidden=true;updateLiveHUD();
+};
 function updateLiveHUD(){
  if(!workout)return;
  const current=workout.current,sets=[...workout.sets,...(current.exercise?[{exercise:current.exercise,reps:current.reps,attempts:current.attempts}]:[])];
  $('liveExercise').textContent=current.exercise?name(current.exercise):workout.sets.length?'Rest · ready for next set':'Finding your movement…';
- $('liveSets').textContent=sets.length;$('liveReps').textContent=current.reps.length;
+ const n=workout.sets.length+1,left=current.restLeft(clock());
+ $('nextSet').hidden=!current.exercise||source==='upload';
+ $('cameraState').textContent='REC   /   SET '+n;
+ if(current.exercise||workout.sets.length)$('cameraMessage').textContent=current.exercise?(left<=5?'Resting · Set '+(n+1)+' in '+left+'s':name(current.exercise)):'Set '+(n-1)+' saved · Start set '+n;
+ $('liveSets').textContent=n;$('liveReps').textContent=current.reps.length;
  const currentEvidence=new WeightEvidence();currentEvidence.observations=evidence.observations.filter(o=>o.t>=(current.startedAt??workout.sets.at(-1)?.end??0));const weight=currentEvidence.suggestion();$('hudWeight').textContent=weight?weight.value+' '+weight.unit:'—';
  const calories=calorieEstimate(sets,profileWeight());$('liveCalories').textContent=calories?formatCalories(calories).replace(' kcal',''):'—';
  const recent=current.attempts.slice(-5).map(a=>({...a,form:formAssessment(poseSamples,current.exercise,a)}));
@@ -329,7 +356,7 @@ if(new URLSearchParams(location.search).get('preview')==='1'){
   $('cameraState').textContent='DEMO · NOT RECORDING';$('cameraMessage').textContent='Illustrative preview · simulated movement and stats';$('trackingStatus').textContent='Demo skeleton';$('liveExercise').textContent='Biceps curl';
   $('liveSets').textContent='2';$('liveReps').textContent='8';$('hudWeight').textContent='10 kg';$('liveCalories').textContent='3–7';$('elapsed').textContent='01:12';$('phaseLabel').textContent='18 full-range reps total';
   $('liveForm').textContent='Form · Excellent';$('liveForm').dataset.tone='excellent';$('liveFormNote').textContent='No flags in recent demo reps · limited checks';
-  const canvas=$('overlay');canvas.width=720;canvas.height=960;const c=canvas.getContext('2d');c.clearRect(0,0,720,960);
+  hitEvent={combo:8,total:1060,gain:135,tone:'excellent',label:'EXCELLENT'};$('hitFlash').hidden=false;drawCombo($('hitFlash').getContext('2d'),2,1);const canvas=$('overlay');canvas.width=720;canvas.height=960;const c=canvas.getContext('2d');c.clearRect(0,0,720,960);
   const joints=[[360,170],[360,245],[280,275],[245,405],[285,310],[440,275],[475,405],[485,535],[310,520],[410,520],[295,685],[425,685],[275,845],[445,845]];
   c.lineWidth=13;c.lineCap='round';c.strokeStyle='#d2f36a';for(const [a,b] of [[0,1],[1,2],[2,3],[3,4],[1,5],[5,6],[6,7],[2,8],[5,9],[8,9],[8,10],[10,12],[9,11],[11,13]]){c.beginPath();c.moveTo(...joints[a]);c.lineTo(...joints[b]);c.stroke();}
   for(const p of joints){c.fillStyle='#f3f8e8';c.beginPath();c.arc(...p,10,0,Math.PI*2);c.fill();}
