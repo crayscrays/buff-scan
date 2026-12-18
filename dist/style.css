@@ -192,3 +192,24 @@ body:not(.is-recording):has(#studio:not([hidden]) #cameraEmpty:not([hidden])) .b
 #log .line{align-items:center}
 #log .feel p{width:100%;margin:5px 0}
 #log .line>b{font-size:22px;letter-spacing:-1px}
+
+#log:has(.lift){padding:0}
+#log .lift{min-height:100dvh;display:flex;flex-direction:column;padding:max(16px,env(safe-area-inset-top)) 22px max(14px,env(safe-area-inset-bottom));text-align:center}
+#log .bar,#log .segments,#log .target,#log .effort{display:flex;align-items:center;justify-content:center;gap:8px}
+#log .bar{justify-content:space-between;color:#adb5ac;font-size:14px}
+#log .bar button,#log #rest{background:none;padding:0}
+#log .segments i{height:4px;background:#30332f;flex:1;border-radius:4px}
+#log .segments .lit{background:#d5fa48}
+#log .focus{margin:auto 0;padding:32px 0}
+#log .focus small{font-size:14px;font-weight:750;letter-spacing:2px;color:#d5fa48}
+#log .focus h1{font-size:clamp(30px,8vw,44px);line-height:1.04;overflow-wrap:anywhere;margin:14px 0 32px}
+#log .target label{font-size:15px;color:#c4c8c1;max-width:45%;margin:0}
+#log .target input{display:block;text-align:center;font:850 clamp(34px,11vw,64px)/1.2 system-ui;color:#d5fa48;background:transparent;border:0;border-bottom:1px solid #434a41;border-radius:0;padding:5px 0;margin-bottom:8px;appearance:textfield}
+#log .target input::-webkit-inner-spin-button{appearance:none}
+#log .target span{font-size:26px;color:#787d75}
+#log .effort button{border-radius:30px;font-size:14px;color:#d0d5ce}
+#log .effort button[aria-pressed=true]{color:#101210;background:#d5fa48}
+#log .dock output:empty{display:none}
+#log .dock .go{height:66px;font-size:21px;margin:0}
+#log .dock p{margin:12px 0}
+#log .move b{white-space:nowrap}
