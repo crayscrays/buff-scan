@@ -337,17 +337,17 @@ assert.equal(performance([{kg:0,reps:1}]),'1 set × 1 rep × bodyweight');
 const weekLog=story(todayLift,[lift('2026-12-17',14,16),lift('2026-12-17',14,15),lift('2026-12-11',14,12),lift('2026-12-19',20,10)]);
 assert.equal(weekLog.attendance,'2 days in the last 7');
 assert.equal(weekLog.streak,2);
-assert.equal(weekLog.records[0],'Weight PR');
-assert.equal(story(todayLift,[]).records[0],'');
-assert.equal(story(todayLift,[lift('2026-12-12',16,15)]).records[0],'Rep PR');
-import {paint as renderShare} from './dist/share.mjs';
-for(const format of ['Story','Square','Sticker']){
- const labels=[],fills=[];
- const ctx={fillText:t=>labels.push(t),fillRect:(...args)=>fills.push(args),createLinearGradient:()=>({addColorStop(){}}),drawImage(){}};
+import {paint as renderShare,runs} from './dist/share.mjs';
+assert.deepEqual(runs([{kg:2,reps:8},{kg:2,reps:8},{kg:4,reps:6}]),[{weight:'2 kg',reps:8,sets:2},{weight:'4 kg',reps:6,sets:1}]);
+for(const format of ['Lifts','Muscles','Days']){
+ const labels=[],fills=[],images=[];
+ const ctx={fillText:t=>labels.push(t),fillRect:(...args)=>fills.push(args),drawImage:(...args)=>images.push(args),beginPath(){},arc(){},fill(){}};
  const canvas={getContext:()=>ctx};
  renderShare(canvas,todayLift,weekLog,format,null,{});
- assert.equal(canvas.height,format==='Square'?1080:format==='Sticker'?576:1920);
- assert.equal(fills.some(r=>r[2]===1080&&r[3]===canvas.height),format!=='Sticker');
- assert.ok(labels.includes('Legs')&&labels.includes('3 sets × 16 reps × 16 kg')&&labels.some(t=>t.includes('2-day streak')));
+ assert.equal(fills.some(r=>r[2]===1080&&r[3]===canvas.height),false);
+ assert.ok(!labels.some(t=>t.includes('PR')||t==='Legs'));
+ if(format==='Lifts')assert.ok(labels.includes('SETS')&&labels.includes('16 kg'));
+ if(format==='Days')assert.ok(labels.includes('2 days')&&labels.includes('2 days in the last 7'));
+ if(format==='Muscles')assert.equal(images[0][3],880);
 }
-console.log('Passed: attendance, PRs, labeled lifts and transparent sticker.');
+console.log('Passed: distinct transparent exports, attendance and variable sets.');

@@ -1,4 +1,4 @@
-import {mountCard} from './share.mjs?v=lifts3';
+import {mountCard} from './share.mjs?v=recap4';
 import {guides,pictures} from './guides.mjs';
 export function nextStep(groups){
  const i=groups.findIndex(g=>g.rows.some(r=>!r.done));
@@ -359,7 +359,7 @@ if(act==='resume')return draft.plan?guide():edit();
   const finalGroup=s.groups.at(-1),finalRow=finalGroup?.rows.at(-1);
   clearInterval(timer);card=null;
   const buttons=(key,options)=>'<div>'+options.map(o=>'<button data-'+key+'="'+o+'">'+o+'</button>').join('')+'</div>';
-  panel.innerHTML='<button data-act="close">Done</button>'+(s.guidedComplete?'<h1>Workout complete</h1>':'')+(finalRow?.calibration&&!finalRow.feel?promptFor(finalGroup,finalGroup.rows.length-1):'')+'<canvas aria-label="Workout summary"></canvas><button class="go" data-act="share" disabled>Share workout</button><section class="formats">'+buttons('size',['Story','Square','Sticker']).replace('</div>','<button data-photo>Add photo</button></div>')+'<input hidden type="file" accept="image/*"></section><output></output><details><summary>Set breakdown</summary>'+s.groups.map(g=>'<h2>'+escape(g.name)+'</h2><p>'+g.rows.map(r=>r.kg+' kg × '+r.reps).join(' · ')+'</p>').join('')+'</details>';
+  panel.innerHTML='<button data-act="close">Done</button>'+(s.guidedComplete?'<h1>Workout complete</h1>':'')+(finalRow?.calibration&&!finalRow.feel?promptFor(finalGroup,finalGroup.rows.length-1):'')+'<section class="formats">'+buttons('size',['Lifts','Muscles','Days'])+'<canvas aria-label="Workout summary"></canvas><button class="go" data-act="share" disabled>Share workout</button><div class="exportActions"><button data-download disabled>Download PNG</button><button data-photo>Add photo</button></div><input hidden type="file" accept="image/*"></section><output></output><details><summary>Set breakdown</summary>'+s.groups.map(g=>'<h2>'+escape(g.name)+'</h2><p>'+g.rows.map(r=>r.kg+' kg × '+r.reps).join(' · ')+'</p>').join('')+'</details>';
   panel.scrollTop=0;
   mountCard(panel,s,history,blob=>{card=blob});
 

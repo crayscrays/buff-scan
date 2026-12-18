@@ -332,11 +332,15 @@ body:not(.is-recording):has(#studio:not([hidden]) #cameraEmpty:not([hidden])) .b
 
 #log .formats {display:grid;gap:6px;margin:12px 0}
 #log .formats div {display:flex;gap:3px;padding:3px;border-radius:14px;background:#1b201d}
-#log .formats button {flex:1;min-width:0;font-size:clamp(11px,3.1vw,14px);letter-spacing:0;padding:0;height:40px;min-height:40px;background:transparent;color:#bec6be;border:none;border-radius:11px;margin:0}
+#log .formats div button {flex:1;min-width:0;font-size:clamp(11px,3.1vw,14px);letter-spacing:0;padding:0;height:40px;min-height:40px;background:transparent;color:#bec6be;border:none;border-radius:11px;margin:0}
 #log .formats button[aria-pressed=true]{background:#394237;color:#d5fa48}
 #log .formats input[hidden]{display:none}
 #log:has(.formats) canvas{height:auto;width:auto;max-width:100%;max-height:49svh;margin:8px auto;border-radius:12px}
 #log:has(.formats) h1{font-size:24px;margin:6px 0}
 
 #log .formats [hidden]{display:none}
-#log .formats:has([data-size="Sticker"][aria-pressed=true])::after{content:"Transparent PNG for photos and stories";text-align:center;color:#bac4b9;font-size:12px}
+
+#log .formats .exportActions{background:none;gap:12px}
+#log .formats .exportActions button{font-size:14px;color:#ebefe8;background:#212722}
+#log .formats .go{margin:4px 0 0;width:100%}
+#log .formats canvas{background:#101411;width:100%;object-fit:contain}
