@@ -274,6 +274,10 @@ import {logger as launchLogger} from './dist/logger.mjs';
   Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:()=>null}});
   const launch=launchLogger({dbAction:async()=>[]});
   await launch();
+  assert.ok(dialog.innerHTML.includes('How long today?'));
+  dialog.querySelector=q=>q.includes('duration')?{value:'35'}:q.includes('area')?{value:'Core'}:null;
+  await dialog.onclick({target:{closest:()=>null,dataset:{act:'suggest'}}});
+  assert.ok(dialog.innerHTML.includes('Core focus'));
   assert.equal(dialog.innerHTML.match(/class="planCard"/g)?.length,3,dialog.innerHTML);
   assert.ok(dialog.innerHTML.includes('Start workout'));
  }finally{

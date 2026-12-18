@@ -14,7 +14,16 @@ export function plan(profile,history,variant=0){
   bodyOnly?[7,2,4,8,1,10]:[1,2,4,10,11,7],
   bodyOnly?[0,3,6,5,10,4]:[0,3,6,9,2,4]
  ][variant];
- if(!variant&&focus!=='Balanced')slots.sort((a,b)=>Number(area[b]===focus)-Number(area[a]===focus));
+ if(!variant&&focus&&focus!=='Balanced'){
+  const targets=area.map((a,i)=>i).filter(i=>area[i]===focus);
+  const names=new Set();
+  const order=[...targets.slice(0,2),...slots,...targets].filter(i=>{
+   const name=moves[gear][i];
+   if(names.has(name))return false;
+   names.add(name);return true;
+  });
+  slots.splice(0,slots.length,...order);
+ }
  const count=level==='New'||minutes===20?2:3;
  const low=goal==='Strength'?6:goal==='Muscle'?10:12,high=low+2;
  const groups=slots.slice(0,minutes===20?3:minutes===35?4:6).map(i=>{
@@ -39,7 +48,7 @@ export function plan(profile,history,variant=0){
   }
   return {name,area:area[i],rows,hint};
  });
- return {title:['Full body '+(next?'B':'A'),bodyOnly?'Upper & core':'Upper body',bodyOnly?'Legs & core':'Leg focus'][variant],groups};
+ return {title:[focus&&focus!=='Balanced'?focus+' focus':'Full body '+(next?'B':'A'),bodyOnly?'Upper & core':'Upper body',bodyOnly?'Legs & core':'Lower body'][variant],groups};
 }
 
 export function distribution(groups){

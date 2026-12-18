@@ -254,3 +254,21 @@ body:not(.is-recording):has(#studio:not([hidden]) #cameraEmpty:not([hidden])) .b
 #log .selectors button[aria-pressed=true]{color:#d5fa48;border-bottom:2px solid}
 #log #picked .move{padding:10px 0;font-size:15px}
 #log:has(.deck) .go{position:sticky;bottom:0}
+
+#log .daily h1{margin:clamp(36px,9dvh,94px) 0 24px;font-size:clamp(28px,8vw,40px)}
+#log .daily h2{margin:36px 0 14px}
+#log .daily fieldset{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#log .daily fieldset span{padding:17px 0;font-size:15px}
+#log .daily fieldset:first-of-type span{padding:24px 0;font-size:17px}
+#log .deck{display:grid;grid-template-columns:minmax(0,1fr);overflow:visible;scroll-snap-type:none;padding:0;gap:12px}
+#log .deck article.option{border:1px solid #363c36;border-radius:20px;background:#1c211e;margin:0;padding:0;overflow:hidden}
+#log .option:has([aria-expanded=true]){border-color:#b4d253}
+#log .option .planCard{width:100%;border:none;border-radius:0;padding:16px}
+#log .option .planCard[aria-expanded=false]{display:flex;align-items:center;gap:10px}
+#log .option [aria-expanded=false] .planName{font-size:18px;flex:1}
+#log .option [aria-expanded=false] .split{display:block;width:64px;margin:0}
+#log .option [aria-expanded=false] .legend,#log .option [aria-expanded=false] small{display:none}
+#log .option [aria-expanded=false]:after{content:'+';font-size:22px;color:#d5fa48}
+#log .planRows{padding:0 16px}
+#log .planRows .move{padding:9px 0;font-size:14px;border-top:1px solid #343934;border-bottom:0}
+#log .deck .option .go{position:static;margin:12px 14px 14px;width:calc(100% - 28px)}

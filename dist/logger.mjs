@@ -26,8 +26,8 @@ export async function shareImage(blob){
  catch(e){if(e.name==='AbortError')return;}
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
 }
-import {plan,moves} from './coach.mjs?v=map1';
-import {card as planCard} from './muscles.mjs';
+import {plan,moves} from './coach.mjs?v=pick2';
+import {card as planCard} from './muscles.mjs?v=pick2';
 export function logger({dbAction,updateCount,renderHistory,showHistory}){
  const panel=document.createElement('dialog');panel.id='log';document.body.append(panel);
  let draft,history=[],timer,card,working=false;
@@ -42,10 +42,37 @@ export function logger({dbAction,updateCount,renderHistory,showHistory}){
   panel.scrollTop=0;
  }
  function listMoves(){return mission.groups.map(g=>`<div class="move"><span>${g.name}</span><b>${needsBaseline(g,history)?'Set up':g.rows.length+' × '+(g.rows.every(r=>r.reps===g.rows[0].reps)?g.rows[0].reps:g.rows.map(r=>r.reps).join('/'))}</b></div>`).join('')}
+ function daily(){
+  clearInterval(timer);
+  if(draft)return today();
+  profile??={goal:'Fitness',gear:'Bodyweight',level:'New',minutes:20,days:3};
+  profile.focus='Balanced';
+  const focus=profile.gear==='Bodyweight'?['Chest','Back','Legs','Core','Glutes','Calves']:['Chest','Back','Legs','Arms','Shoulders'];
+  panel.innerHTML=`<section class="daily">
+   <div class="line"><b>buff scan</b><button data-act="setup">${profile.gear} · Edit</button></div>
+   <h1>How long today?</h1>
+   <fieldset>${[20,35,50].map(n=>`<label><input type="radio" name="duration" value="${n}" ${n===profile.minutes?'checked':''}><span>${n} min</span></label>`).join('')}</fieldset>
+   <h2>Any focus today?</h2>
+   <fieldset>${['Balanced',...focus].map(n=>`<label><input type="radio" name="area" value="${n}" ${n==='Balanced'?'checked':''}><span>${n==='Balanced'?'Overall':n}</span></label>`).join('')}</fieldset>
+   <button class="go" data-act="suggest">Show workouts</button>
+   <div class="tabs"><button data-act="close">Back</button><button data-act="live">Freestyle</button><button data-act="later">Log past workout</button></div></section>`;
+  panel.scrollTop=0;
+ }
  function choose(i){
   mission=choices[i];
-  find('#picked').innerHTML=listMoves();
-  for(const b of panel.querySelectorAll('[data-choice]'))b.setAttribute('aria-pressed',Number(b.dataset.choice)===i);
+  const deck=find('.deck');
+  if(deck){
+   deck.innerHTML=cards();
+   deck.children[i].scrollIntoView({block:'nearest'});
+   deck.children[i].querySelector('button').focus({preventScroll:true});
+  }
+ }
+ function cards(){
+  return choices.map((p,i)=>{
+   const selected=mission===p;
+   return `<article class="option">${planCard(p,i).replace('aria-pressed="'+(i===0)+'"','aria-expanded="'+selected+'" aria-pressed="'+selected+'"')}
+    ${selected?'<div class="planRows">'+listMoves()+'</div><button class="go" data-act="planned">Start workout</button>':''}</article>`;
+  }).join('');
  }
  function today(){
   clearInterval(timer);
@@ -56,23 +83,14 @@ export function logger({dbAction,updateCount,renderHistory,showHistory}){
   const week=history.filter(s=>new Date(s.date)>=monday).length;
   const done=history.some(s=>new Date(s.date).toDateString()===new Date().toDateString());
   const rest=done||week>=profile.days;
-  panel.innerHTML=`<div class="line"><b>buff scan</b><button data-act="setup">Edit plan</button></div>
+  panel.innerHTML=`<div class="line"><b>buff scan</b><button data-act="daily">Change</button></div>
 
   <h1>${draft?'Resume workout':rest?'Next workout':'Choose a workout'}</h1>
-  <p>${rest?'Recovery day · ':''}${profile.gear} · ${profile.minutes} min</p>
-  ${draft?'':`<div class="deck">${choices.map(planCard).join('')}</div>
-  <div class="selectors">${choices.map((p,i)=>'<button data-act="choose" data-choice="'+i+'" aria-pressed="'+(i===0)+'">'+p.title+'</button>').join('')}</div>
-  <div id="picked">${listMoves()}</div>`}
-  <button class="go" data-act="${draft?'resume':'planned'}">${draft?'Resume':rest?'Start next workout':'Start workout · ~'+profile.minutes+' min'}</button>
+  <p>${rest?'Recovery day · ':''}${profile.gear} · ${profile.minutes} min · ${profile.focus==='Balanced'?'Overall':profile.focus}</p>
+  ${draft?'<button class="go" data-act="resume">Resume</button>':'<div class="deck">'+cards()+'</div>'}
   <details><summary>More options</summary><div class="tabs"><button data-act="progress">Progress</button><button data-act="history">History</button><button data-act="close">Camera</button></div>
   ${draft?'':'<div class="tabs"><button data-act="live">Freestyle</button><button data-act="later">Log past workout</button></div>'}</details>`;
   panel.scrollTop=0;
-  const deck=find('.deck');
-  if(deck)deck.onscroll=()=>{
-   const width=deck.children[1].offsetLeft-deck.children[0].offsetLeft;
-   const i=Math.max(0,Math.min(2,Math.round(deck.scrollLeft/width)));
-   if(choices[i]!==mission)choose(i);
-  };
  }
  function progress(){
   const all=new Map(),muscles={};
@@ -101,7 +119,7 @@ export function logger({dbAction,updateCount,renderHistory,showHistory}){
    panel.innerHTML='<button data-act="close">Back</button><p>Could not read saved workouts or settings.</p><button data-act="home">Retry</button>';
    return;
   }
-  try{today()}catch(error){
+  try{daily()}catch(error){
    console.error('Plan display failed',error);
    panel.innerHTML='<button data-act="close">Back</button><p>Could not display your plan.</p><button data-act="setup">Edit plan</button>';
   }
@@ -197,11 +215,14 @@ export function logger({dbAction,updateCount,renderHistory,showHistory}){
  };
  panel.onclick=async({target:t})=>{
   const pick=t.closest('[data-choice]');
-  if(pick){
-   const i=Number(pick.dataset.choice),deck=find('.deck');
-   choose(i);deck.scrollLeft=deck.children[i].offsetLeft-deck.children[0].offsetLeft;return;
-  }
+  if(pick)return choose(Number(pick.dataset.choice));
   const act=t.dataset.act;if(!act||working)return;
+  if(act==='daily')return daily();
+  if(act==='suggest'){
+   profile.minutes=Number(find('[name=duration]:checked').value);
+   profile.focus=find('[name=area]:checked').value;
+   return today();
+  }
   if(act==='setup')return setup();
   if(act==='build'){
    profile=Object.fromEntries([...panel.querySelectorAll('input:checked')].map(el=>[el.name,['minutes','days'].includes(el.name)?Number(el.value):el.value]));
@@ -247,7 +268,7 @@ if(act==='resume')return draft.plan?guide():edit();
   if(act==='close'){panel.close();return}
   if(act==='live'||act==='later'){draft={id:crypto.randomUUID(),start:Date.now(),live:act==='live',groups:[]};edit();return}
   if(act==='share')return shareImage(card);
-  if(act==='discard'){if(confirm('Discard this workout?')){localStorage.removeItem(draftKey);draft=null;today()}return}
+  if(act==='discard'){if(confirm('Discard this workout?')){localStorage.removeItem(draftKey);draft=null;daily()}return}
   const i=t.closest('article')?.dataset.index,j=t.closest('.row')?.dataset.row,g=draft?.groups[i],r=g?.rows[j];
   if(act==='swap'){
    if(g.rows.some(row=>row.done))return;
