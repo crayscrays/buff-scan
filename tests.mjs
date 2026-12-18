@@ -331,30 +331,23 @@ assert.equal(calibration.rows[2].kg,'3');
 import {story,performance} from './dist/share.mjs';
 const lift=(date,kg,reps)=>({date,groups:[{name:'Dumbbell reverse lunge',area:'Legs',rows:Array(3).fill({kg,reps})}]});
 const todayLift=lift('2026-12-18',16,16);
-assert.equal(performance(todayLift.groups[0].rows),'3 × 16 × 16 kg');
-assert.equal(performance([{kg:12,reps:10},{kg:16,reps:8}]),'Best · 8 × 16 kg');
-assert.equal(performance([{kg:0,reps:10}]),'1 × 10 × BW');
-assert.equal(story(todayLift,[]).big,'Day one');
-assert.match(story(todayLift,[lift('2026-12-11',14,16)]).detail,/16 kg .\+2 kg/);
-assert.match(story(todayLift,[lift('2026-12-11',16,14)]).detail,/\+2 reps at 16 kg/);
-assert.equal(story(todayLift,[lift('2026-12-11',16,16),lift('2026-12-20',18,12)]).streak,2);
-const series=[],headlines=[];
-for(let i=0;i<100;i++){
- const x={...lift(new Date(Date.UTC(2026,0,i+1)).toISOString(),16,16),plan:'Legs focus'};
- const h=story(x,series);
- assert.equal(h.tag,'Leg day');
- assert.ok(!headlines.slice(-15).includes(h.big));
- assert.equal(h.n,i+1);
- headlines.push(h.big);series.push(x);
-}
-assert.equal(story(series[24],series).big,headlines[24]);
-console.log('Passed 100 repeated Leg Days, stable history, PRs and set formatting.');
+assert.equal(performance(todayLift.groups[0].rows),'3 sets × 16 reps × 16 kg');
+assert.equal(performance([{kg:12,reps:10},{kg:16,reps:8}]),'2 sets · best 8 reps × 16 kg');
+assert.equal(performance([{kg:0,reps:1}]),'1 set × 1 rep × bodyweight');
+const weekLog=story(todayLift,[lift('2026-12-17',14,16),lift('2026-12-17',14,15),lift('2026-12-11',14,12),lift('2026-12-19',20,10)]);
+assert.equal(weekLog.attendance,'2 days in the last 7');
+assert.equal(weekLog.streak,2);
+assert.equal(weekLog.records[0],'Weight PR');
+assert.equal(story(todayLift,[]).records[0],'');
+assert.equal(story(todayLift,[lift('2026-12-12',16,15)]).records[0],'Rep PR');
 import {paint as renderShare} from './dist/share.mjs';
-for(const square of [true,false]){
- const labels=[];
- const ctx=new Proxy({fillText:t=>labels.push(t),createLinearGradient:()=>({addColorStop(){}}),createRadialGradient:()=>({addColorStop(){}})},{get:(o,k)=>o[k]??(()=>{})});
+for(const format of ['Story','Square','Sticker']){
+ const labels=[],fills=[];
+ const ctx={fillText:t=>labels.push(t),fillRect:(...args)=>fills.push(args),createLinearGradient:()=>({addColorStop(){}}),drawImage(){}};
  const canvas={getContext:()=>ctx};
- renderShare(canvas,series[24],story(series[24],series),square,null,{});
- assert.equal(canvas.height,square?1080:1920);
- assert.ok(labels.includes('LEG DAY')&&labels.includes('3 × 16 × 16 kg')&&labels.some(l=>l.includes('25 workouts')));
+ renderShare(canvas,todayLift,weekLog,format,null,{});
+ assert.equal(canvas.height,format==='Square'?1080:format==='Sticker'?576:1920);
+ assert.equal(fills.some(r=>r[2]===1080&&r[3]===canvas.height),format!=='Sticker');
+ assert.ok(labels.includes('Legs')&&labels.includes('3 sets × 16 reps × 16 kg')&&labels.some(t=>t.includes('2-day streak')));
 }
+console.log('Passed: attendance, PRs, labeled lifts and transparent sticker.');
