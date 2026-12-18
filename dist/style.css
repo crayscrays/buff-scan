@@ -284,3 +284,42 @@ body:not(.is-recording):has(#studio:not([hidden]) #cameraEmpty:not([hidden])) .b
 #log .answers button[data-act=minutes]{font-size:26px;min-height:clamp(66px,11dvh,105px)}
 #log .answers button[aria-pressed=true]{background:#d5fa48;color:#101210}
 #log .daily h1:focus{outline:none}
+
+/* Guided workout hierarchy */
+#log{padding: max(14px,env(safe-area-inset-top)) clamp(16px,5vw,26px) max(28px,env(safe-area-inset-bottom));scroll-padding-top:12px}
+#log .daily,#log .plans,#log .lesson{max-width:480px;margin:auto}
+#log :is(.daily,.plans,.lesson,.lift) :is(.line,.bar) button,#log .lesson button.full,#log .plans button.full{background:none;color:#c5cbc4;padding-inline:4px;font-size:15px;font-weight:500}
+#log :is(.daily,.plans)>.line:first-child{position:static}
+#log .daily h1{font-size:clamp(29px,7.9vw,38px);letter-spacing:-1.4px;margin:clamp(34px,12svh,110px) 0 28px}
+#log .answers button{font-weight:650;border-radius:16px;background:#202320;min-height:62px}
+#log .answers button[data-act=minutes]{display:flex;align-items:center;justify-content:space-between;padding:0 24px;font-size:24px;letter-spacing:-.6px}
+#log .answers button[data-act=minutes]:after{content:'→';font-size:22px;font-weight:400}
+#log .daily details{margin-top:24px}
+#log .daily summary{color:#acb3ab;text-align:center;font-size:14px;border:0;cursor:pointer}
+#log .option .planName{font-weight:750;letter-spacing:-.65px}
+#log .option .planCard[aria-expanded=false] .split{width:50px}
+#log .option .planCard[aria-expanded=true] .split{margin:4px 0}
+#log .option .planCard[aria-expanded=true] svg{max-height:150px}
+#log .planRows .move{padding:11px 0;font-size:15px}
+#log .planRows .move b{color:#c5cbc4;font-weight:500}
+#log .lesson .move{padding:16px 0;font-size:17px}
+#log .lesson h1{letter-spacing:-1px}
+#log .lesson p{font-size:15px;line-height:1.45;color:#c7cec5}
+#log .lesson .poses figure{border-radius:16px}
+#log .lesson .poses img,#log .lesson .poses svg{height:clamp(105px,18svh,172px)}
+#log .meters{display:grid;gap:13px;margin:14px 0 18px}
+#log .meters label{margin:0;font-size:13px;font-weight:500}
+#log .meters .win{margin:0;grid-row:3}
+#log .meters .pills{padding-top:7px}
+#log .focus h1{margin:12px 0 20px;font-size:clamp(28px,7.8vw,42px)}
+#log .focus p:empty{display:none}
+#log .focus p{margin:20px 0 10px}
+#log .focus .target input{border:0;font-size:clamp(36px,11vw,58px);font-weight:800;letter-spacing:-1px}
+#log .focus .target label:only-child{max-width:80%}
+#log .focus .target label:only-child input{font-size:clamp(68px,12svh,112px)}
+#log .lift .dock p{margin:10px 0 0}
+#log .lift .dock #rest{font-size:16px}
+#log .go:active,#log .answers button:active{transform:scale(.98)}
+#log button:focus-visible{outline:2px solid white;outline-offset:-3px}
+#log canvas{max-height:56svh;object-fit:contain;border:none}
+@media(max-height:680px){#log .lift .focus{padding:0}#log .meters{gap:8px;margin:6px 0}#log .lift .dock .go{height:54px}#log .focus h1{margin:6px 0}}

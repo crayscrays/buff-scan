@@ -286,6 +286,21 @@ import {logger as launchLogger} from './dist/logger.mjs';
   assert.ok(dialog.innerHTML.includes('Core focus'));
   assert.equal(dialog.innerHTML.match(/class="planCard"/g)?.length,3,dialog.innerHTML);
   assert.ok(dialog.innerHTML.includes('Start workout'));
+  dialog.querySelector=selector=>selector==='#rest'?{}:null;
+  dialog.querySelectorAll=()=>[];
+  localStorage.setItem=()=>{};
+  try{
+   await tap('planned');
+   assert.ok(dialog.innerHTML.includes('Recommend for me'));
+   await tap('ignore');
+   assert.ok(dialog.innerHTML.includes('Start exercise'));
+   await tap('beginMove');
+   assert.ok(!dialog.innerHTML.includes('How did it feel?'));
+   await tap('done');
+   assert.ok(dialog.innerHTML.includes('How did it feel?'));
+   await tap('done');
+   assert.ok(dialog.innerHTML.includes('complete · 2 sets'));
+  }finally{dialog.onclose()}
  }finally{
   globalThis.document=env.document;
   Object.defineProperty(globalThis,'localStorage',{configurable:true,value:env.localStorage});

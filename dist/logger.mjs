@@ -51,14 +51,14 @@ export function logger({dbAction,updateCount,renderHistory,showHistory}){
   const [field,title,options]=settings[i];
   question(title,options,'setting'+i,pending[field],i?'back'+(i-1):'daily',pills('Settings',i,settings.length));
  }
- function listMoves(){return mission.groups.map(g=>`<div class="move"><span>${g.name}</span><b>${needsBaseline(g,history)?'Set up':g.rows.length+' × '+(g.rows.every(r=>r.reps===g.rows[0].reps)?g.rows[0].reps:g.rows.map(r=>r.reps).join('/'))}</b></div>`).join('')}
+ function listMoves(){return mission.groups.map(g=>`<div class="move"><span>${g.name}</span><b>${needsBaseline(g,history)?'New':g.rows.length+' × '+(g.rows.every(r=>r.reps===g.rows[0].reps)?g.rows[0].reps:g.rows.map(r=>r.reps).join('/'))}</b></div>`).join('')}
  function daily(){
   clearInterval(timer);
   if(draft)return today();
   profile??={goal:'Fitness',gear:'Bodyweight',level:'New',minutes:20,days:3};
   profile.focus='Balanced';
   question('How long today?',[20,35,50],'minutes',profile.minutes,'close','<button data-act="setup">'+profile.gear+' · Edit</button>',
-   '<div class="tabs"><button data-act="live">Freestyle</button><button data-act="later">Log past workout</button></div>');
+   '<details><summary>Other ways to log</summary><div class="tabs"><button data-act="live">Freestyle</button><button data-act="later">Log past workout</button></div></details>');
  }
  function focusStep(){
   const focus=profile.gear==='Bodyweight'?['Chest','Back','Legs','Core','Glutes','Calves']:['Chest','Back','Legs','Arms','Shoulders'];
@@ -89,13 +89,11 @@ export function logger({dbAction,updateCount,renderHistory,showHistory}){
   const week=history.filter(s=>new Date(s.date)>=monday).length;
   const done=history.some(s=>new Date(s.date).toDateString()===new Date().toDateString());
   const rest=done||week>=profile.days;
-  panel.innerHTML=`<div class="line"><b>buff scan</b><button data-act="daily">Change</button></div>
-
-  <h1>${draft?'Resume workout':rest?'Next workout':'Choose a workout'}</h1>
-  <p>${rest?'Recovery day · ':''}${profile.gear} · ${profile.minutes} min · ${profile.focus==='Balanced'?'Overall':profile.focus}</p>
-  ${draft?'<button class="go" data-act="resume">Resume</button>':'<div class="deck">'+cards()+'</div>'}
-  <details><summary>More options</summary><div class="tabs"><button data-act="progress">Progress</button><button data-act="history">History</button><button data-act="close">Camera</button></div>
-  ${draft?'':'<div class="tabs"><button data-act="live">Freestyle</button><button data-act="later">Log past workout</button></div>'}</details>`;
+  panel.innerHTML=`<section class="plans">
+   <div class="line"><button data-act="${draft?'close':'refocus'}">‹ Back</button><button data-act="progress">Progress</button></div>
+   <h1>${draft?'Pick up where you left off':rest?'Next workout':'Choose a workout'}</h1>
+   ${draft?`<p>${escape(draft.plan||'Workout')} · ${draft.groups.flatMap(g=>g.rows).filter(r=>r.done).length} sets done</p><button class="go" data-act="resume">Resume</button><button class="full" data-act="discard">Discard draft</button>`:`<p>${rest?'Recovery day · ':''}${profile.minutes} min · ${profile.gear} · ${profile.focus==='Balanced'?'Overall':profile.focus}</p><div class="deck">${cards()}</div>`}
+  </section>`;
   panel.scrollTop=0;
  }
  function progress(){
@@ -106,7 +104,7 @@ export function logger({dbAction,updateCount,renderHistory,showHistory}){
    if(!all.has(k))all.set(k,[]);
    all.get(k).push({date:s.date,...g});
   }
-  panel.innerHTML='<button data-act="home">Today</button><h1>Progress</h1><p>'+history.reduce((n,s)=>n+s.stats.xp,0)+' XP</p>'+(!all.size?'<p>Complete your first workout to see your progress.</p>':'')+
+  panel.innerHTML='<button data-act="plans">‹ Back</button><h1>Progress</h1><p>'+history.reduce((n,s)=>n+s.stats.xp,0)+' XP</p>'+(!all.size?'<p>Complete your first workout to see your progress.</p>':'')+
   Object.entries(muscles).map(([area,n])=>'<div class="move">'+area+'<b>'+n+' sets · Lv '+(1+Math.floor(n/10))+'</b></div>').join('')+
   [...all.values()].map(list=>`<details><summary>${escape(list[0].name)} · ${list.length} sessions</summary>${list.map(g=>'<p>'+new Date(g.date).toLocaleDateString()+' · '+g.rows.map(r=>r.kg+' kg × '+r.reps).join(' / ')+'</p>').join('')}</details>`).join('');
   panel.scrollTop=0;
@@ -144,6 +142,7 @@ export function logger({dbAction,updateCount,renderHistory,showHistory}){
  }
  function previewMove(g,body,ask,finished){
   const info=guides[key(g.name)];
+  const same=g.rows.every(r=>r.kg===g.rows[0].kg&&r.reps===g.rows[0].reps);
   panel.innerHTML=`<section class="lesson">
    <div class="bar"><button data-act="home">Pause</button><button id="rest" data-act="skip" hidden></button><button data-act="list">Edit</button></div>
    ${meters(draft.groups,g,finished)}
@@ -152,8 +151,7 @@ export function logger({dbAction,updateCount,renderHistory,showHistory}){
    ${ask?`<h2>${body?'How many reps last time?':'Your last comfortable set'}</h2>
    <div class="target">${body?'':'<label><input id="priorKg" required type="number" min="0" max="9999" step=".01" inputmode="decimal" placeholder="—">kg total</label><span>×</span>'}
    <label><input id="priorReps" required type="number" min="1" max="9999" inputmode="numeric" placeholder="—">reps</label></div>`:''}
-   ${ask?'':`<h2>Suggested sets</h2>
-   ${g.rows.map((row,i)=>`<div class="move"><span>Set ${i+1}</span><b>${body?'':row.kg===''?'Choose kg × ':escape(row.kg)+' kg × '}${escape(row.reps)} reps</b></div>`).join('')}`}
+   ${ask?'':`${(same?g.rows.slice(0,1):g.rows).map((row,i)=>`<div class="move"><span>${same&&g.rows.length>1?g.rows.length+" sets":"Set "+(i+1)}</span><b>${body?'':row.kg===''?'Choose kg × ':escape(row.kg)+' kg × '}${escape(row.reps)} reps</b></div>`).join('')}`}
    ${!ask&&g.hint?`<p>${escape(g.hint)}</p>`:''}
    <output role="status"></output>
    ${ask?'<button class="go" data-act="baseline">Use my numbers</button><button class="full" data-act="ignore">Recommend for me</button>':'<button class="go" data-act="beginMove">Start exercise</button>'}
@@ -175,13 +173,13 @@ export function logger({dbAction,updateCount,renderHistory,showHistory}){
    <div class="bar"><button data-act="home">Pause</button><button data-act="list">Edit</button></div>
    ${meters(draft.groups,g,finished)}
    <div class="focus" data-row="${j}">
-   <small>SET ${j+1}</small>
+
    <h1>${escape(g.name)}</h1>
    <div class="target">
    ${body?'':`<label><input aria-label="Total kilograms" data-field="kg" required type="number" min="0" max="9999" step=".01" inputmode="decimal" value="${r.kg}" placeholder="—">kg total</label><span>×</span>`}
    <label><input aria-label="Reps" data-field="reps" required type="number" min="1" max="9999" inputmode="numeric" value="${r.reps}">reps</label></div>
-   <p>${body?(g.baseline==='entered'?g.hint:'Bodyweight'):r.kg===''?'Enter your starting weight in kg':escape(g.hint||'Tap a number to adjust')}</p>
-   <div class="effort">${['Easy','Right','Hard'].map(v=>`<button data-act="effort" data-value="${v}" aria-pressed="${g.feel===v}">${v==='Right'?'Just right':v}</button>`).join('')}</div>
+   <p>${!body&&r.kg===''?'Enter total weight in kg':j===g.rows.length-1?'How did it feel?':j===0?'Tap a number to adjust':''}</p>
+   ${j===g.rows.length-1?`<div class="effort" role="group" aria-label="Exercise difficulty">${['Easy','Right','Hard'].map(v=>`<button data-act="effort" data-value="${v}" aria-pressed="${g.feel===v}">${v==='Right'?'Just right':v}</button>`).join('')}</div>`:''}
    </div>
    <div class="dock"><button id="rest" data-act="skip" hidden></button><output role="status"></output>
    <button class="go" data-act="done">${next?'Done':'Finish workout'}</button>
@@ -223,7 +221,7 @@ export function logger({dbAction,updateCount,renderHistory,showHistory}){
   const pick=t.closest('[data-choice]');
   if(pick)return choose(Number(pick.dataset.choice));
   const act=t.dataset.act;if(!act||working)return;
-  if(act==='daily')return daily();
+  if(act==='plans')return today();if(act==='refocus')return focusStep();if(act==='daily')return daily();
   if(act==='minutes'){profile.minutes=Number(t.dataset.value);return focusStep()}
   if(act==='focus'){profile.focus=t.dataset.value;return today()}
   if(act==='setup'){pending={...profile};return setup()}
@@ -313,7 +311,7 @@ if(act==='resume')return draft.plan?guide():edit();
  function report(s){
   clearInterval(timer);card=null;
   const {count,reps,volume,records,xp}=s.stats;
-  panel.innerHTML='<button data-act="close">Done</button>'+(s.guidedComplete?meters(s.groups,s.groups.at(-1),s.groups.at(-1)):'')+'<canvas width="1080" height="1350" aria-label="Workout summary"></canvas><button class="go" data-act="share" disabled>Share workout</button><output></output>'+s.groups.map(g=>'<h2>'+escape(g.name)+'</h2><p>'+g.rows.map(r=>r.kg+' kg × '+r.reps).join(' · ')+'</p>').join('');
+  panel.innerHTML='<button data-act="close">Done</button>'+(s.guidedComplete?'<h1>Workout complete</h1>':'')+'<canvas width="1080" height="1350" aria-label="Workout summary"></canvas><button class="go" data-act="share" disabled>Share workout</button><output></output><details><summary>Set breakdown</summary>'+s.groups.map(g=>'<h2>'+escape(g.name)+'</h2><p>'+g.rows.map(r=>r.kg+' kg × '+r.reps).join(' · ')+'</p>').join('')+'</details>';
   panel.scrollTop=0;
   const canvas=find('canvas'),c=canvas.getContext('2d');
   c.fillStyle='#101210';c.fillRect(0,0,1080,1350);
@@ -352,9 +350,9 @@ export function progressCounts(groups,g){
 function meters(groups,g,finished){
  const {sets,total,exercises,all}=progressCounts(groups,g);
  return `<div class="meters">
- <label>Workout <b>${exercises} / ${all} exercises</b>${pills('Workout',exercises,all)}</label>
+ <label>Exercises <b>${exercises} / ${all}</b>${pills('Workout',exercises,all)}</label>
  ${finished?'<div class="win" role="status">✓ '+escape(finished.name)+' complete · '+finished.rows.length+' sets</div>':''}
- <label>Current exercise <b>${sets} / ${total} sets</b>${pills('Current exercise',sets,total)}</label></div>`;
+ <label>Sets <b>${sets} / ${total}</b>${pills('Current exercise',sets,total)}</label></div>`;
 }
 
 function pills(name,done,count){
