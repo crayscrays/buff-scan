@@ -344,3 +344,27 @@ body:not(.is-recording):has(#studio:not([hidden]) #cameraEmpty:not([hidden])) .b
 #log .formats .exportActions button{font-size:14px;color:#ebefe8;background:#212722}
 #log .formats .go{margin:4px 0 0;width:100%}
 #log .formats canvas{background:#101411;width:100%;object-fit:contain}
+
+/* Shared thumb position in the guided flow */
+:root{--action-gap:calc(16px + env(safe-area-inset-bottom,0px));--action-width:min(512px,calc(100vw - 40px))}
+#log:has(.go){scroll-padding-bottom:calc(86px + var(--action-gap));padding-bottom:calc(86px + var(--action-gap))}
+#log:has(.lift){padding-bottom:0}
+#log .lift{padding-bottom:calc(82px + var(--action-gap))}
+#log:has(.go)::after{
+ content:"";position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,560px);
+ height:calc(84px + var(--action-gap));background:linear-gradient(transparent,#101411 24px);pointer-events:none;z-index:20
+}
+#log .go:not([data-act=save]),#log:not(:has([data-act=guide])) .go[data-act=save],
+#log .deck .option .go[data-act=planned],#log .formats button.go[data-act=share]{
+ position:fixed;inset:auto auto var(--action-gap) 50%;transform:translateX(-50%);z-index:21;
+ width:var(--action-width);height:56px;margin:0;border-radius:32px;font:750 18px system-ui;background:#d5fa48;color:#101411
+}
+#log:has([data-act=guide]) .go[data-act=save]{background:#242824;color:white}
+#log .go:disabled{opacity:.65}
+body:not(.is-recording):has(#studio:not([hidden]) #cameraEmpty:not([hidden])){
+ & #studio #enableCamera .startText{position:fixed;top:auto;bottom:var(--action-gap);width:var(--action-width);background:#101411;color:#d5fa48;border-radius:32px;height:56px;font-size:0;display:grid;place-items:center}
+ & #studio #enableCamera .startText strong{display:block;font:750 18px system-ui;letter-spacing:0;margin:0!important}
+ & #studio #tips,& #studio #uploadTrigger,& #studio #arcade{bottom:calc(var(--action-gap) + 64px)}
+ & #studio #enableCamera svg{top:45%}
+}
+@media(max-height:530px){body #studio #cameraEmpty #enableCamera svg{max-height:28dvh;top:36%!important}}
