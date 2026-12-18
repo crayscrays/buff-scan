@@ -229,3 +229,13 @@ for(const [i,j] of [[0,0],[0,1],[1,0]]){
 assert.equal(nextStep(guided),null);
 guided[0].rows[1].done=false;
 assert.equal(nextStep(guided).j,1);
+
+import {needsBaseline,applyBaseline} from './dist/logger.mjs';
+const unseen={name:'Bench press',rows:[{done:false},{done:false}]};
+assert.equal(needsBaseline(unseen,[]),true);
+assert.equal(needsBaseline(unseen,[{groups:[bench(40)]}]),false);
+applyBaseline(unseen,'42.5','9','Muscle');
+assert.equal(needsBaseline(unseen,[]),false);
+assert.deepEqual(unseen.rows.map(r=>[r.kg,r.reps,r.done]),[['42.5','9',false],['42.5','9',false]]);
+applyBaseline(unseen,'0','18','Fitness');
+assert.equal(unseen.rows[0].reps,'14');

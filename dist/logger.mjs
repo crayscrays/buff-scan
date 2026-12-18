@@ -95,12 +95,27 @@ export function logger({dbAction,updateCount,renderHistory,showHistory}){
    finally{working=false}
 
  }
+ function baseline(g,body){
+  panel.innerHTML=`<section class="lift">
+   <div class="bar"><button data-act="home">Pause</button><button data-act="ignore">Skip</button></div>
+   <div class="focus"><small>FIRST LOG</small><h1>${escape(g.name)}</h1>
+   <p>${body?'How many reps did you do last time?':'What was your last working set?'}</p>
+   <div class="target">
+   ${body?'': '<label><input id="priorKg" type="number" inputmode="decimal" min="0" max="9999" step=".01" placeholder="—" required>kg total</label><span>×</span>'}
+   <label><input id="priorReps" type="number" inputmode="numeric" min="1" max="9999" step="1" placeholder="—" required>reps</label></div>
+   <p>Use a set you could comfortably repeat.</p></div>
+   <div class="dock"><button id="rest" data-act="skip" hidden></button><output></output>
+   <button class="go" data-act="baseline">Set my targets</button>
+   <button data-act="ignore">First time doing this</button></div></section>`;
+  panel.scrollTop=0;tick();timer=setInterval(tick,1000);persist();
+ }
  function guide(){
   clearInterval(timer);
   const step=nextStep(draft.groups);
   if(!step){edit();return}
   const {i,j,g,r,next}=step;
-  const body=r.kg==='0'&&profile.gear==='Bodyweight';
+  const body=moves.Bodyweight.some(n=>key(n)===key(g.name));
+  if(needsBaseline(g,history)&&!g.rows.some(row=>row.kg!==''&&!(body&&row.kg==='0')))return baseline(g,body);
   panel.innerHTML=`<section class="lift" data-index="${i}">
    <div class="bar"><button data-act="home">Pause</button><span>${i+1} / ${draft.groups.length} exercises</span><button data-act="list">Edit</button></div>
    <div class="segments">${draft.groups.map((x,k)=>'<i class="'+(k<=i?'lit':'')+'"></i>').join('')}</div>
@@ -110,7 +125,7 @@ export function logger({dbAction,updateCount,renderHistory,showHistory}){
    <div class="target">
    ${body?'':`<label><input aria-label="Total kilograms" data-field="kg" required type="number" min="0" max="9999" step=".01" inputmode="decimal" value="${r.kg}" placeholder="—">kg total</label><span>×</span>`}
    <label><input aria-label="Reps" data-field="reps" required type="number" min="1" max="9999" inputmode="numeric" value="${r.reps}">reps</label></div>
-   <p>${body?'Bodyweight':r.kg===''?'Enter your starting weight in kg':escape(g.hint||'Tap a number to adjust')}</p>
+   <p>${body?(g.baseline==='entered'?g.hint:'Bodyweight'):r.kg===''?'Enter your starting weight in kg':escape(g.hint||'Tap a number to adjust')}</p>
    <div class="effort">${['Easy','Right','Hard'].map(v=>`<button data-act="effort" data-value="${v}" aria-pressed="${g.feel===v}">${v==='Right'?'Just right':v}</button>`).join('')}</div>
    </div>
    <div class="dock"><button id="rest" data-act="skip" hidden></button><output role="status"></output>
@@ -159,7 +174,18 @@ export function logger({dbAction,updateCount,renderHistory,showHistory}){
   if(act==='progress')return progress();
   if(act==='history'){panel.close();showHistory();return}
   if(act==='home')return open();
-    if(act==='list')return edit();
+    if(act==='baseline'||act==='ignore'){
+   const {g}=nextStep(draft.groups);
+   if(act==='baseline'){
+    for(const input of panel.querySelectorAll('.target input'))if(!input.reportValidity())return;
+    applyBaseline(g,find('#priorKg')?.value??'0',find('#priorReps').value,profile.goal);
+   }else{
+    g.baseline='skipped';
+    if(moves.Bodyweight.some(n=>key(n)===key(g.name)))for(const row of g.rows)row.kg='0';
+   }
+   return guide();
+  }
+  if(act==='list')return edit();
   if(act==='guide')return guide();
   if(act==='done'||act==='effort'){if(act==='done'&&t.detail>1)return;
    const {g,r}=nextStep(draft.groups);
@@ -237,4 +263,16 @@ if(act==='resume')return draft.plan?guide():edit();
   canvas.toBlob(blob=>{if(canvas!==find('canvas'))return;card=blob;find('[data-act=share]').disabled=!blob;if(!blob)find('output').textContent='Image unavailable.'});
  }
  return open;
+}
+
+export function needsBaseline(group,history){
+ return !group.baseline&&!group.rows.some(r=>r.done)&&!history.some(s=>s.groups?.some(g=>key(g.name)===key(group.name)&&g.rows.length));
+}
+export function applyBaseline(group,kg,reps,goal){
+ const cap=goal==='Strength'?8:goal==='Muscle'?12:14;
+ for(const row of group.rows){
+  row.kg=kg;row.reps=String(Math.min(Number(reps),cap));
+ }
+ group.baseline='entered';
+ group.hint='Last time · '+(Number(kg)?kg+' kg × ':'')+reps+' reps';
 }
