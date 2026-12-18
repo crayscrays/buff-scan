@@ -1,5 +1,5 @@
 import {distribution} from './coach.mjs?v=map1';
-function figure(back,parts){
+export function figure(back,parts){
  const path=(name,d)=>'<path fill="'+(parts.has(name)?'#d5fa48':'#424943')+'" d="'+d+'"/>';
  const half=path('', 'M0 5Q11 4 10 16L8 23L5 26L6 31L19 36L25 43L19 62L14 78L17 95L18 114L13 137L14 152L9 180L14 188L4 188L3 178L4 142L0 105Z')+
  path('Shoulders','M16 35Q29 34 29 52L19 48L14 41Z')+

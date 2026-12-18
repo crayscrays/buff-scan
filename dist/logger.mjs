@@ -1,3 +1,4 @@
+import {mountCard} from './share.mjs?v=flex1';
 import {guides,pictures} from './guides.mjs';
 export function nextStep(groups){
  const i=groups.findIndex(g=>g.rows.some(r=>!r.done));
@@ -111,7 +112,10 @@ export function logger({dbAction,updateCount,renderHistory,showHistory}){
  }
  async function open(saved){
   if(!panel.open)panel.showModal();clearInterval(timer);panel.scrollTop=0;
-  if(saved)return report(saved);
+  if(saved){
+   try{history=(await dbAction('readonly',s=>s.getAll())).filter(x=>x.groups)}catch{history=[]}
+   return report(saved);
+  }
   panel.innerHTML='<p>Opening log…</p>';
   try{
    history=(await dbAction('readonly',s=>s.getAll())).filter(s=>s.groups).sort((a,b)=>b.date.localeCompare(a.date));
@@ -354,23 +358,11 @@ if(act==='resume')return draft.plan?guide():edit();
   lastReport=s;
   const finalGroup=s.groups.at(-1),finalRow=finalGroup?.rows.at(-1);
   clearInterval(timer);card=null;
-  const {count,reps,volume,records,xp}=s.stats;
-  panel.innerHTML='<button data-act="close">Done</button>'+(s.guidedComplete?'<h1>Workout complete</h1>':'')+(finalRow?.calibration&&!finalRow.feel?promptFor(finalGroup,finalGroup.rows.length-1):'')+'<canvas width="1080" height="1350" aria-label="Workout summary"></canvas><button class="go" data-act="share" disabled>Share workout</button><output></output><details><summary>Set breakdown</summary>'+s.groups.map(g=>'<h2>'+escape(g.name)+'</h2><p>'+g.rows.map(r=>r.kg+' kg × '+r.reps).join(' · ')+'</p>').join('')+'</details>';
+  const buttons=(key,options)=>'<div>'+options.map(o=>'<button data-'+key+'="'+o+'">'+o+'</button>').join('')+'</div>';
+  panel.innerHTML='<button data-act="close">Done</button>'+(s.guidedComplete?'<h1>Workout complete</h1>':'')+(finalRow?.calibration&&!finalRow.feel?promptFor(finalGroup,finalGroup.rows.length-1):'')+'<canvas aria-label="Workout summary"></canvas><section class="formats">'+buttons('mode',['Performance','Achievement','Consistency'])+buttons('size',['Story','Square']).replace('</div>','<button data-photo>Add photo</button></div>')+'<input hidden type="file" accept="image/*"></section><button class="go" data-act="share" disabled>Share workout</button><output></output><details><summary>Set breakdown</summary>'+s.groups.map(g=>'<h2>'+escape(g.name)+'</h2><p>'+g.rows.map(r=>r.kg+' kg × '+r.reps).join(' · ')+'</p>').join('')+'</details>';
   panel.scrollTop=0;
-  const canvas=find('canvas'),c=canvas.getContext('2d');
-  c.fillStyle='#101210';c.fillRect(0,0,1080,1350);
-  function line(str,y,size,color='#fff',x=70,max=940){c.fillStyle=color;c.font='800 '+size+'px system-ui';c.fillText(str,x,y,max)}
-  const lime='#d5fa48';
-  line('buff scan',110,52,lime);line(new Date(s.date).toLocaleDateString(),105,34,'#bbb',720,290);
-  line(reps+' REPS',345,168,lime);line(count+' sets'+(s.duration?'   /   '+Math.max(1,Math.round(s.duration/60))+' min':'')+'   /   '+volume.toLocaleString()+' kg lifted',435,45);
-  s.groups.slice(0,6).forEach((g,i)=>{
-   const y=580+i*85;
-   line(g.name,y,44,records.includes(key(g.name))?lime:'#fff',70,640);
-   line(g.rows.reduce((n,r)=>n+Number(r.reps),0)+' reps',y,38,'#bbb',800,210);
-  });
-  if(s.groups.length>6)line('+'+(s.groups.length-6)+' more exercises',1090,35);
-  line('+'+xp+' XP',1240,83,lime);line(records.length+' weight records',1235,40,'#fff',550,455);
-  canvas.toBlob(blob=>{if(canvas!==find('canvas'))return;card=blob;find('[data-act=share]').disabled=!blob;if(!blob)find('output').textContent='Image unavailable.'});
+  mountCard(panel,s,history,blob=>{card=blob});
+
  }
  return open;
 }

@@ -327,3 +327,15 @@ calibration.rows[1].target='12';
 assert.ok(shouldAsk(calibration,1,priorLog));
 
 assert.equal(calibration.rows[2].kg,'3');
+
+import {story,performance} from './dist/share.mjs';
+const lift=(date,kg,reps)=>({date,groups:[{name:'Dumbbell reverse lunge',area:'Legs',rows:Array(3).fill({kg,reps})}]});
+const todayLift=lift('2026-12-18',16,16);
+assert.equal(performance(todayLift.groups[0].rows),'3 × 16 × 16 kg');
+assert.equal(performance([{kg:12,reps:10},{kg:16,reps:8}]),'Best · 8 × 16 kg');
+assert.equal(performance([{kg:0,reps:10}]),'1 × 10 × BW');
+assert.equal(story(todayLift,[]).mode,'Performance');
+assert.equal(story(todayLift,[lift('2026-12-11',14,16)]).Achievement.big,'16 kg');
+assert.equal(story(todayLift,[lift('2026-12-11',16,14)]).Achievement.big,'+2 reps');
+assert.equal(story(todayLift,[lift('2026-12-11',16,16),lift('2026-12-20',18,12)]).mode,'Consistency');
+console.log('Passed: share card formats, prior records and consecutive weeks.');
