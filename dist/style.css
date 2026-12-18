@@ -323,3 +323,9 @@ body:not(.is-recording):has(#studio:not([hidden]) #cameraEmpty:not([hidden])) .b
 #log button:focus-visible{outline:2px solid white;outline-offset:-3px}
 #log canvas{max-height:56svh;object-fit:contain;border:none}
 @media(max-height:680px){#log .lift .focus{padding:0}#log .meters{gap:8px;margin:6px 0}#log .lift .dock .go{height:54px}#log .focus h1{margin:6px 0}}
+
+#log .recovery #countdown{font-size:clamp(64px,20vw,104px);font-variant-numeric:tabular-nums;letter-spacing:-.06em;margin:8px 0 28px}
+#log .calibration h2{font-size:16px;font-weight:550;text-align:center}
+#log .calibration .effort button{padding:0 4px;font-size:14px;min-height:50px}
+#log .recovery .dock p{margin:0 0 16px}
+#log .recovery .bar span{font-size:14px;color:#c5cbc4}

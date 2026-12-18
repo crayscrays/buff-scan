@@ -286,7 +286,7 @@ import {logger as launchLogger} from './dist/logger.mjs';
   assert.ok(dialog.innerHTML.includes('Core focus'));
   assert.equal(dialog.innerHTML.match(/class="planCard"/g)?.length,3,dialog.innerHTML);
   assert.ok(dialog.innerHTML.includes('Start workout'));
-  dialog.querySelector=selector=>selector==='#rest'?{}:null;
+  dialog.querySelector=selector=>['#rest','.recovery','#countdown'].includes(selector)?{}:null;
   dialog.querySelectorAll=()=>[];
   localStorage.setItem=()=>{};
   try{
@@ -298,6 +298,10 @@ import {logger as launchLogger} from './dist/logger.mjs';
    assert.ok(!dialog.innerHTML.includes('How did it feel?'));
    await tap('done');
    assert.ok(dialog.innerHTML.includes('How did it feel?'));
+   await tap('rate','Easy');
+   assert.ok(!dialog.innerHTML.includes('How did it feel?'));
+   await tap('continue');
+   assert.ok(dialog.innerHTML.includes('value="10"'));
    await tap('done');
    assert.ok(dialog.innerHTML.includes('complete · 2 sets'));
   }finally{dialog.onclose()}
@@ -306,3 +310,20 @@ import {logger as launchLogger} from './dist/logger.mjs';
   Object.defineProperty(globalThis,'localStorage',{configurable:true,value:env.localStorage});
  }
 }
+
+import {trial,rate,shouldAsk} from './dist/logger.mjs';
+const calibration={name:'Biceps curl',rows:[{reps:'10'},{reps:'10'},{reps:'10'}]};
+trial(calibration,{level:'New'});
+assert.equal(calibration.rows[0].kg,'4');
+assert.ok(shouldAsk(calibration,0,null));
+rate(calibration,0,'Hard');
+assert.equal(calibration.rows[1].kg,'3');
+assert.equal(calibration.rows[0].kg,'4');
+const priorLog={rows:[{kg:'4'}]};
+assert.equal(shouldAsk(calibration,0,priorLog),false);
+assert.ok(shouldAsk(calibration,0,{rows:[{kg:'2'}]}));
+assert.ok(shouldAsk(calibration,2,priorLog));
+calibration.rows[1].target='12';
+assert.ok(shouldAsk(calibration,1,priorLog));
+
+assert.equal(calibration.rows[2].kg,'3');

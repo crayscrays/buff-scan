@@ -159,7 +159,34 @@ export function logger({dbAction,updateCount,renderHistory,showHistory}){
   </section>`;
   tick();timer=setInterval(tick,1000);panel.scrollTop=0;persist();
  }
+ let lastReport;
+ function promptFor(g,j){
+  return '<div class="calibration"><h2>How did it feel?</h2><div class="effort">'+['Easy','Right','Hard'].map((v,i)=>'<button data-act="rate" data-value="'+v+'">'+['Too easy','Just right','Too hard'][i]+'</button>').join('')+'</div></div>';
+ }
+ function restScreen(){
+  clearInterval(timer);
+  const {i,j,ask}=draft.breakInfo,g=draft.groups[i],step=nextStep(draft.groups);
+  const complete=step.g!==g;
+  const advance=()=>{clearInterval(timer);draft.until=0;delete draft.breakInfo;guide(complete?g:null)};
+  if(Date.now()>=draft.until)return advance();
+  panel.innerHTML=`<section class="lift recovery">
+   <div class="bar"><button data-act="home">Pause</button><span>${escape(g.name)}</span></div>
+   ${meters(draft.groups,g,complete?g:null)}
+   <div class="focus"><small>REST</small><h1 id="countdown"></h1>
+   ${ask&&!g.rows[j].feel?promptFor(g,j):''}</div>
+   <div class="dock"><p>Next · ${escape(step.g.name)}${complete?'':' · '+(step.r.kg>0?step.r.kg+' kg × ':'')+step.r.reps+' reps'}</p>
+   <button class="go" data-act="continue">Skip rest</button><output></output></div></section>`;
+  panel.scrollTop=0;
+  function update(){
+   const left=Math.ceil((draft.until-Date.now())/1000);
+   if(left<=0)return advance();
+   const el=find('#countdown');
+   if(el)el.textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');
+  }
+  timer=setInterval(update,250);update();
+ }
  function guide(finished){
+  if(draft.breakInfo)return restScreen();
   clearInterval(timer);
   const step=nextStep(draft.groups);
   if(!step){edit();return}
@@ -169,6 +196,7 @@ export function logger({dbAction,updateCount,renderHistory,showHistory}){
    const ask=needsBaseline(g,history)&&!g.rows.some(row=>row.kg!==''&&!(body&&row.kg==='0'));
    return previewMove(g,body,ask,finished);
   }
+  r.target??=r.reps;
   panel.innerHTML=`<section class="lift" data-index="${i}">
    <div class="bar"><button data-act="home">Pause</button><button data-act="list">Edit</button></div>
    ${meters(draft.groups,g,finished)}
@@ -178,8 +206,7 @@ export function logger({dbAction,updateCount,renderHistory,showHistory}){
    <div class="target">
    ${body?'':`<label><input aria-label="Total kilograms" data-field="kg" required type="number" min="0" max="9999" step=".01" inputmode="decimal" value="${r.kg}" placeholder="—">kg total</label><span>×</span>`}
    <label><input aria-label="Reps" data-field="reps" required type="number" min="1" max="9999" inputmode="numeric" value="${r.reps}">reps</label></div>
-   <p>${!body&&r.kg===''?'Enter total weight in kg':j===g.rows.length-1?'How did it feel?':j===0?'Tap a number to adjust':''}</p>
-   ${j===g.rows.length-1?`<div class="effort" role="group" aria-label="Exercise difficulty">${['Easy','Right','Hard'].map(v=>`<button data-act="effort" data-value="${v}" aria-pressed="${g.feel===v}">${v==='Right'?'Just right':v}</button>`).join('')}</div>`:''}
+   <p>${!body&&r.kg===''?'Enter total weight in kg':j===0?'Tap a number to adjust':''}</p>
    </div>
    <div class="dock"><button id="rest" data-act="skip" hidden></button><output role="status"></output>
    <button class="go" data-act="done">${next?'Done':'Finish workout'}</button>
@@ -246,26 +273,41 @@ export function logger({dbAction,updateCount,renderHistory,showHistory}){
     for(const input of panel.querySelectorAll('.target input'))if(!input.reportValidity())return;
     g.original??={rows:g.rows.map(r=>({...r})),hint:g.hint};applyBaseline(g,find('#priorKg')?.value??'0',find('#priorReps').value,profile.goal);
    }else{
-    if(g.original){g.rows=g.original.rows;g.hint=g.original.hint;delete g.original}g.baseline='skipped';
+    if(g.original){g.rows=g.original.rows;g.hint=g.original.hint;delete g.original}trial(g,profile);
     if(moves.Bodyweight.some(n=>key(n)===key(g.name)))for(const row of g.rows)row.kg='0';
    }
    return guide();
   }
   if(act==='list')return edit();
   if(act==='guide')return guide();
-  if(act==='done'||act==='effort'){if(act==='done'&&t.detail>1)return;
-   const {g,r}=nextStep(draft.groups);
-   if(act==='effort'){
-    g.feel=t.dataset.value;
-    for(const b of t.parentElement.children)b.setAttribute('aria-pressed',b===t);
-    persist();return;
+  if(act==='continue'){draft.until=0;return restScreen()}
+  if(act==='rate'){
+   if(draft?.breakInfo&&find('.recovery')){
+    const {i,j}=draft.breakInfo;
+    rate(draft.groups[i],j,t.dataset.value);persist();return restScreen();
    }
+   if(lastReport){
+    const g=lastReport.groups.at(-1);
+    rate(g,g.rows.length-1,t.dataset.value);
+    working=true;
+    try{await dbAction('readwrite',s=>s.put(lastReport));find('.calibration')?.remove()}
+    catch{find('output').textContent='Workout saved. Could not save feedback.'}
+    finally{working=false}
+   }
+   return;
+  }
+  if(act==='done'){if(t.detail>1)return;
+   const {i,j,g,r}=nextStep(draft.groups);
    for(const input of panel.querySelectorAll('.target input'))if(!input.reportValidity())return;
    r.done=true;draft.until=Date.now()+90000;
    for(const row of g.rows)if(!row.done&&row.kg==='')row.kg=r.kg;
-   persist();
-   if(nextStep(draft.groups))return guide(g.rows.every(row=>row.done)?g:null);
-   return saveGroups(draft.groups);
+   const last=history.flatMap(s=>s.groups).find(x=>key(x.name)===key(g.name));
+   const ask=shouldAsk(g,j,last);
+   r.calibration=ask;
+   if(nextStep(draft.groups)){
+    draft.breakInfo={i,j,ask};persist();return restScreen();
+   }
+   persist();return saveGroups(draft.groups);
   }
 if(act==='resume')return draft.plan?guide():edit();
   if(act==='planned'){localStorage.setItem(profileKey,JSON.stringify(profile));draft={id:crypto.randomUUID(),start:Date.now(),live:true,plan:mission.title,groups:mission.groups};panel.scrollTop=0;guide();return}
@@ -309,9 +351,11 @@ if(act==='resume')return draft.plan?guide():edit();
  };
 
  function report(s){
+  lastReport=s;
+  const finalGroup=s.groups.at(-1),finalRow=finalGroup?.rows.at(-1);
   clearInterval(timer);card=null;
   const {count,reps,volume,records,xp}=s.stats;
-  panel.innerHTML='<button data-act="close">Done</button>'+(s.guidedComplete?'<h1>Workout complete</h1>':'')+'<canvas width="1080" height="1350" aria-label="Workout summary"></canvas><button class="go" data-act="share" disabled>Share workout</button><output></output><details><summary>Set breakdown</summary>'+s.groups.map(g=>'<h2>'+escape(g.name)+'</h2><p>'+g.rows.map(r=>r.kg+' kg × '+r.reps).join(' · ')+'</p>').join('')+'</details>';
+  panel.innerHTML='<button data-act="close">Done</button>'+(s.guidedComplete?'<h1>Workout complete</h1>':'')+(finalRow?.calibration&&!finalRow.feel?promptFor(finalGroup,finalGroup.rows.length-1):'')+'<canvas width="1080" height="1350" aria-label="Workout summary"></canvas><button class="go" data-act="share" disabled>Share workout</button><output></output><details><summary>Set breakdown</summary>'+s.groups.map(g=>'<h2>'+escape(g.name)+'</h2><p>'+g.rows.map(r=>r.kg+' kg × '+r.reps).join(' · ')+'</p>').join('')+'</details>';
   panel.scrollTop=0;
   const canvas=find('canvas'),c=canvas.getContext('2d');
   c.fillStyle='#101210';c.fillRect(0,0,1080,1350);
@@ -357,4 +401,39 @@ function meters(groups,g,finished){
 
 function pills(name,done,count){
  return `<span class="pills" role="progressbar" aria-label="${name}" aria-valuemin="0" aria-valuemax="${count}" aria-valuenow="${done}">${Array.from({length:count},(_,i)=>'<i class="'+(i<done?'filled':i===done?'current':'')+'"></i>').join('')}</span>`;
+}
+
+export function trial(g,profile){
+ const name=key(g.name);
+ const unloaded=moves.Bodyweight.some(n=>key(n)===name)||['pull-up','dips','hanging leg raise'].includes(name);
+ const pair=/dumbbell|hammer curl|biceps curl|lateral raise|chest fly/.test(name)&&!/(hip thrust|goblet)/.test(name);
+ const kg=unloaded?0:/lateral raise|chest fly/.test(name)?2:/leg press|deadlift|bench press|squat|hip thrust/.test(name)?10:pair?4:5;
+ g.baseline='trial';
+ g.hint=unloaded?'Start with bodyweight':(pair?'Combined weight for both hands. ':'')+'Light trial only. Adjust to your equipment and comfort.';
+ for(const row of g.rows){
+  row.kg=String(kg);
+  row.reps=String(Math.min(Number(row.reps),profile.level==='New'?8:10));
+ }
+}
+export function shouldAsk(g,j,last){
+ const r=g.rows[j];
+ const prior=last?.rows[j]??last?.rows.at(-1);
+ const increased=prior&&+r.kg>+prior.kg;
+ return (j===0&&(!last||increased))||(+r.reps<=+r.target-2)||
+  (j===g.rows.length-1&&!!last&&!g.rows[0].calibration);
+}
+export function rate(g,j,feel){
+ const r=g.rows[j],next=g.rows[j+1];
+ r.feel=g.feel=feel;
+ if(!next||next.done||feel==='Right')return;
+ const previous={...next};
+ next.kg=r.kg;
+ if(feel==='Easy')next.reps=String(Math.min(9999,+r.reps+2));
+ if(feel==='Hard'){
+  if(+r.kg>=2){
+   next.kg=String(Math.max(1,Math.floor(+r.kg*.9)));
+   next.reps=r.reps;
+  }else next.reps=String(Math.max(1,+r.reps-2));
+ }
+ for(const row of g.rows.slice(j+2))if(!row.done&&row.kg===previous.kg&&row.reps===previous.reps){row.kg=next.kg;row.reps=next.reps}
 }
