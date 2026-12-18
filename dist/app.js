@@ -1,3 +1,4 @@
+import {logger,shareImage} from './logger.mjs';
 import {formGrade,recordingOptions,recordingExtension,reportData,reportCanvas,formatCalories} from './presentation.mjs';
 import {score,hitForAttempt,newHits} from './hits.mjs?v=combo3';
 import {reviewValues,exportReviewedVideo,drawCombo} from './video-export.mjs?v=pop6';
@@ -134,7 +135,11 @@ async function finishSet(reason='Finished manually.'){
  chunks=[];finishing=false;selectedSetIndex=0;showResult(currentSession);updateCount();status(reason);
 }
 async function cancel(){if(loading&&!active){run++;releaseCamera();$('cameraEmpty').hidden=false;$('cameraState').textContent='CAMERA OFF';status('Camera closed. Waiting for AI preparation to finish before retrying.');return;}if(!active)return;active=false;run++;if(recorder?.state==='recording')await new Promise(resolve=>{recorder.addEventListener('stop',resolve,{once:true});recorder.stop();});releaseCamera();chunks=[];controls(false);$('cameraEmpty').hidden=false;$('cameraState').textContent='CAMERA OFF';status('Recording cancelled. No workout saved.');}
-$('enableCamera').onclick=cameraOn;$('cameraSelect').onchange=()=>{};$('stopSet').onclick=()=>finishSet();$('disconnect').onclick=cancel;
+const openLog=logger({dbAction,updateCount,renderHistory});
+$('enableCamera').onclick=()=>openLog();
+$('arcade').onclick=cameraOn;
+$('shareCard').onclick=()=>shareImage(reportBlob);
+$('enableCamera').title='Log workout';$('cameraSelect').onchange=()=>{};$('stopSet').onclick=()=>finishSet();$('disconnect').onclick=cancel;
 $('uploadTrigger').onclick=()=>$('uploadVideo').click();$('uploadVideo').onchange=async e=>{const file=e.target.files[0];if(!file||loading||active)return;loading=true;controls(true);try{
  if(file.size>100*1024*1024)throw Error('Use a clip smaller than 100 MB.');await loadModels();releaseCamera();source='upload';uploadedBlob=file;if(uploadUrl)URL.revokeObjectURL(uploadUrl);uploadUrl=URL.createObjectURL(file);const v=$('camera');v.src=uploadUrl;
  await new Promise((resolve,reject)=>{v.onloadeddata=resolve;v.onerror=()=>reject(Error('Video format not supported. Try MP4 or WebM.'));v.load();});v.onloadeddata=null;v.onerror=null;if(!Number.isFinite(v.duration)||v.duration>180)throw Error('Use a workout segment up to three minutes long.');await begin();
@@ -241,7 +246,7 @@ $('downloadVideo').onclick=async()=>{
 };$('downloadData').onclick=()=>{const {blob,poseSamples,...data}=currentSession;download(new Blob([JSON.stringify({...data,note:'Experimental recognition. Suggested weight is a visible label, not a verified total. Form flags are limited heuristics, not a certification. Calories are an estimate requiring body weight.'},null,2)],{type:'application/json'}),'buff-scan-breakdown.json');};$('anotherSet').onclick=()=>{$('replay').pause();view('studio');$('cameraEmpty').hidden=false;cameraOn();};
 $('downloadOriginal').onclick=()=>{if(currentSession.blob)download(currentSession.blob,`buff-scan-${currentSession.id}-original.${recordingExtension(currentSession.blob)}`);};
 async function updateCount(){try{$('historyCount').textContent=(await dbAction('readonly',s=>s.getAll())).length;}catch{}}
-async function renderHistory(){try{const sessions=(await dbAction('readonly',s=>s.getAll())).sort((a,b)=>b.date.localeCompare(a.date));$('sessionList').replaceChildren();if(!sessions.length){const empty=document.createElement('div');empty.className='empty';empty.textContent='No workouts yet. Record a set to see it here.';$('sessionList').append(empty);}for(const s of sessions){const row=document.createElement('div');row.className='session';const info=document.createElement('div'),h=document.createElement('h3'),p=document.createElement('p');h.textContent=`${name(s.exercise)} · ${sessionSets(s).length} sets · ${s.sets?.reduce((n,x)=>n+(x.reviewedCount??x.reps.length),0)??s.reviewedCount??s.reps.length} reps`;p.textContent=`${s.weight===null?'Weight unknown':s.weight+' '+s.unit} · ${time(s.duration)} · ${new Date(s.date).toLocaleString()}${s.reviewedCount!==null?' · Reviewed':''}`;info.append(h,p);const open=document.createElement('button');open.className='outline';open.textContent='Replay';open.onclick=()=>{selectedSetIndex=0;showResult(s);};const del=document.createElement('button');del.className='delete';del.textContent='Delete';del.onclick=async()=>{if(confirm('Delete this set and its saved video from this device?')){try{await dbAction('readwrite',store=>store.delete(s.id));renderHistory();updateCount();}catch{alert('Could not delete this set.');}}};row.append(info,open,del);$('sessionList').append(row);}}catch{$('sessionList').textContent='Browser storage is unavailable. Enable site storage to keep your sessions.';}}
+async function renderHistory(){try{const sessions=(await dbAction('readonly',s=>s.getAll())).sort((a,b)=>b.date.localeCompare(a.date));$('sessionList').replaceChildren();if(!sessions.length){const empty=document.createElement('div');empty.className='empty';empty.textContent='No workouts yet. Start a workout to log your first set.';$('sessionList').append(empty);}for(const s of sessions){const row=document.createElement('div');row.className='session';const info=document.createElement('div'),h=document.createElement('h3'),p=document.createElement('p');if(!s.groups)h.textContent=`${name(s.exercise)} · ${sessionSets(s).length} sets · ${s.sets?.reduce((n,x)=>n+(x.reviewedCount??x.reps.length),0)??s.reviewedCount??s.reps.length} reps`;p.textContent=`${s.weight===null?'Weight unknown':s.weight+' '+s.unit} · ${time(s.duration)} · ${new Date(s.date).toLocaleString()}${s.reviewedCount!==null?' · Reviewed':''}`;if(s.groups){h.textContent=s.groups.map(g=>g.name).join(' · ');p.textContent=new Date(s.date).toLocaleDateString()+' · '+s.stats.count+' sets · '+s.stats.reps+' reps · +'+s.stats.xp+' XP';}info.append(h,p);const open=document.createElement('button');open.className='outline';open.textContent=s.groups?'View':'Replay';open.onclick=()=>{if(s.groups)return openLog(s);selectedSetIndex=0;showResult(s);};const del=document.createElement('button');del.className='delete';del.textContent='Delete';del.onclick=async()=>{if(confirm('Delete this set and its saved video from this device?')){try{await dbAction('readwrite',store=>store.delete(s.id));renderHistory();updateCount();}catch{alert('Could not delete this set.');}}};row.append(info,open,del);$('sessionList').append(row);}}catch{$('sessionList').textContent='Browser storage is unavailable. Enable site storage to keep your sessions.';}}
 $('qrOpen').onclick=async()=>{const url=new URL(location.href);url.search='';$('stationLink').value=url.href;$('qrDialog').showModal();try{if(!window.qrcode)await script('https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js');const qr=qrcode(0,'M');qr.addData(url.href);qr.make();$('qrCode').innerHTML=qr.createSvgTag({cellSize:4,margin:12,scalable:true});}catch(e){$('qrCode').textContent=e.message;}};
 $('qrClose').onclick=()=>$('qrDialog').close();$('copyLink').onclick=async()=>{try{await navigator.clipboard.writeText($('stationLink').value);$('copyLink').textContent='Copied ✓';}catch{$('stationLink').select();}};
 updateCount();window.addEventListener('beforeunload',e=>{if(active||finishing){e.preventDefault();e.returnValue='';}});
@@ -297,10 +302,10 @@ function updateLiveHUD(){
  $('liveFormNote').textContent=recent.length?grade.note:current.exercise?'Finish a rep for limited form feedback.':'Two complete reps establish a set.';
 }
 async function renderReport(estimate){
- const token=++reportRenderToken;reportBlob=null;$('downloadReport').disabled=true;$('reportStatus').textContent='Preparing report…';
+ const token=++reportRenderToken;reportBlob=null;$('shareCard').disabled=true;$('downloadReport').disabled=true;$('reportStatus').textContent='Preparing report…';
  try{const canvas=await reportCanvas(currentSession,EXERCISES,estimate);if(token!==reportRenderToken)return;
  const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));if(token!==reportRenderToken)return;if(!blob)throw Error('Could not create image');
- reportBlob=blob;$('reportPreview').src=canvas.toDataURL('image/png');$('downloadReport').disabled=false;$('reportStatus').textContent='Shareable report image · form ratings are limited estimates.';
+ $('shareCard').disabled=false;reportBlob=blob;$('reportPreview').src=canvas.toDataURL('image/png');$('downloadReport').disabled=false;$('reportStatus').textContent='Shareable report image · form ratings are limited estimates.';
  }catch{$('reportStatus').textContent='Report image unavailable. Your breakdown can still be exported.';}
 }
 $('downloadReport').onclick=()=>{if(reportBlob)download(reportBlob,'buff-scan-report.png');};
@@ -324,7 +329,7 @@ if(new URLSearchParams(location.search).get('preview')==='1'){
  }
  function previewResult(){selectedSetIndex=0;showResult(demo);$('trainingNotice').textContent='Demo only. Recording and training actions are disabled.';}
  $('previewStart').onclick=previewStart;$('previewLive').onclick=previewLive;$('previewResult').onclick=previewResult;
- $('enableCamera').onclick=previewLive;$('stopSet').onclick=previewResult;$('anotherSet').onclick=previewStart;
+ $('arcade').onclick=previewLive;$('enableCamera').onclick=previewLive;$('stopSet').onclick=previewResult;$('anotherSet').onclick=previewStart;
  for(const id of ['uploadTrigger','saveCorrection','saveSample','trainPreview','exportTraining','profileKg'])$(id).disabled=true;
  $('bodyKg').oninput=renderCalories; // Demo inputs never update the real profile.
  previewStart();

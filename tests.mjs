@@ -213,3 +213,8 @@ assert.ok(drawn.includes('GREAT!'));
 drawn.length=0;
 drawPop(fakeCanvas,{combo:3,tone:'great'},.9);
 assert.deepEqual(drawn,['×3','COMBO']);
+
+import {stats as logStats} from './dist/logger.mjs';
+const bench=kg=>({name:'Bench press',rows:[{kg,reps:'8'}]});
+assert.deepEqual(logStats([bench('42.5'),{name:'Push-up',rows:[{kg:'0',reps:12}]}],[{groups:[bench(40)]}]),{count:2,reps:20,volume:340,records:['bench press'],xp:70});
+assert.equal(logStats([bench(40)],[{groups:[bench(40)]}]).records.length,0);
