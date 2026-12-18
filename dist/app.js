@@ -1,4 +1,4 @@
-import {logger,shareImage} from './logger.mjs';
+import {logger,shareImage} from './logger.mjs?v=plan1';
 import {formGrade,recordingOptions,recordingExtension,reportData,reportCanvas,formatCalories} from './presentation.mjs';
 import {score,hitForAttempt,newHits} from './hits.mjs?v=combo3';
 import {reviewValues,exportReviewedVideo,drawCombo} from './video-export.mjs?v=pop6';
@@ -33,7 +33,7 @@ function time(s){return `${Math.floor(s/60).toString().padStart(2,'0')}:${Math.f
 function name(key){return key==='mixed'?'Multiple exercises':EXERCISES[key]||'Unclassified movement';}
 function clock(){return source==='upload'?$('camera').currentTime:(performance.now()-started)/1000;}
 function view(id){if($(id).hidden){window.scrollTo?.(0,0);$('replay').pause();}if(id==='studio'&&!active&&!loading){$('cameraEmpty').hidden=false;$('status').textContent='';}for(const v of ['studio','history','result'])$(v).hidden=v!==id;document.querySelectorAll('.nav').forEach(b=>b.classList.toggle('active',b.dataset.view===id));$('pageTitle').textContent=id==='history'?'My sessions':id==='result'?'Set breakdown':'Workout studio';if(id==='history')renderHistory();}
-for(const b of document.querySelectorAll('[data-view]'))b.onclick=()=>{if(active||loading||finishing){status('Finish or cancel the current recording first.');return;}view(b.dataset.view);};
+for(const b of document.querySelectorAll('[data-view]'))b.onclick=()=>{if(active||loading||finishing){status('Finish or cancel the current recording first.');return;}view(b.dataset.view);if(b.dataset.view==="studio")openLog();};
 function script(src){return new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=src;s.onload=resolve;s.onerror=()=>{s.remove();reject(Error('Model download failed. Check your connection and retry.'));};document.head.append(s);});}
 async function loadModels(){
  if(!model){status('Loading body-tracking AI…');const {FilesetResolver,PoseLandmarker}=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21/vision_bundle.mjs');const files=await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21/wasm');model=await PoseLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task'},runningMode:'VIDEO',numPoses:2,minPoseDetectionConfidence:.6,minTrackingConfidence:.6});}
@@ -135,7 +135,7 @@ async function finishSet(reason='Finished manually.'){
  chunks=[];finishing=false;selectedSetIndex=0;showResult(currentSession);updateCount();status(reason);
 }
 async function cancel(){if(loading&&!active){run++;releaseCamera();$('cameraEmpty').hidden=false;$('cameraState').textContent='CAMERA OFF';status('Camera closed. Waiting for AI preparation to finish before retrying.');return;}if(!active)return;active=false;run++;if(recorder?.state==='recording')await new Promise(resolve=>{recorder.addEventListener('stop',resolve,{once:true});recorder.stop();});releaseCamera();chunks=[];controls(false);$('cameraEmpty').hidden=false;$('cameraState').textContent='CAMERA OFF';status('Recording cancelled. No workout saved.');}
-const openLog=logger({dbAction,updateCount,renderHistory});
+const openLog=logger({dbAction,updateCount,renderHistory,showHistory:()=>view('history')});
 $('enableCamera').onclick=()=>openLog();
 $('arcade').onclick=cameraOn;
 $('shareCard').onclick=()=>shareImage(reportBlob);
@@ -345,3 +345,5 @@ $('tips').onclick=()=>{
  }
  options.showModal();
 };
+
+if(new URLSearchParams(location.search).get('preview')!=='1')openLog();

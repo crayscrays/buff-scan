@@ -218,3 +218,15 @@ import {stats as logStats} from './dist/logger.mjs';
 const bench=kg=>({name:'Bench press',rows:[{kg,reps:'8'}]});
 assert.deepEqual(logStats([bench('42.5'),{name:'Push-up',rows:[{kg:'0',reps:12}]}],[{groups:[bench(40)]}]),{count:2,reps:20,volume:340,records:['bench press'],xp:70});
 assert.equal(logStats([bench(40)],[{groups:[bench(40)]}]).records.length,0);
+
+import {plan} from './dist/coach.mjs';
+const pref={gear:'Gym',goal:'Muscle',minutes:20,level:'New',focus:'Chest'};
+const first=plan(pref,[]);
+assert.equal(first.groups.length,3);
+assert.equal(first.groups[0].name,'Bench press');
+assert.equal(first.groups[0].rows[0].kg,'');
+const prior=(feel,n)=>({groups:[{name:'Bench press',feel,rows:[{kg:'10',reps:'12'},{kg:'10',reps:String(n)}]}]});
+assert.equal(plan(pref,[prior('Right',10)]).groups[0].rows[1].reps,'11');
+assert.equal(plan(pref,[prior('Hard',10)]).groups[0].rows[1].reps,'9');
+assert.match(plan(pref,[prior('Right',12),prior('Easy',12)]).groups[0].hint,/next weight/);
+assert.equal(plan({...pref,gear:'Bodyweight'},[]).groups[0].rows[0].kg,'0');
