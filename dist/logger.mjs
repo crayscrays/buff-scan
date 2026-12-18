@@ -26,24 +26,31 @@ export async function shareImage(blob){
  catch(e){if(e.name==='AbortError')return;}
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
 }
-import {plan,moves} from './coach.mjs';
+import {plan,moves} from './coach.mjs?v=map1';
+import {card} from './muscles.mjs';
 export function logger({dbAction,updateCount,renderHistory,showHistory}){
  const panel=document.createElement('dialog');panel.id='log';document.body.append(panel);
  let draft,history=[],timer,card,working=false;
  const find=s=>panel.querySelector(s),draftKey='buff-scan-log-v1';
  const persist=()=>{try{localStorage.setItem(draftKey,JSON.stringify(draft))}catch{find('output').textContent='Keep this screen open. Draft storage unavailable.'}};
  const profileKey='buff-plan-1';
- let profile,mission;
+ let profile,mission,choices;
  function setup(){
   const fields={goal:['Muscle','Strength','Fitness'],gear:['Gym','Dumbbells','Bodyweight'],level:['New','Experienced'],minutes:[20,35,50],days:[2,3,4],focus:['Balanced','Chest','Back','Legs']};
   const labels=['Your goal','Equipment','Experience','Minutes per workout','Workouts per week','Focus'];
   panel.innerHTML='<h1>Your plan</h1>'+Object.entries(fields).map(([k,values],i)=>`<fieldset><legend>${labels[i]}</legend>${values.map((v,j)=>`<label><input type="radio" name="${k}" value="${v}" ${(profile?.[k]??values[0])===v?'checked':''}><span>${v}</span></label>`).join('')}</fieldset>`).join('')+'<button class="go" data-act="build">See my workout</button><button data-act="close">Other modes</button>';
   panel.scrollTop=0;
  }
+ function listMoves(){return mission.groups.map(g=>`<div class="move"><span>${g.name}</span><b>${needsBaseline(g,history)?'Set up':g.rows.length+' × '+(g.rows.every(r=>r.reps===g.rows[0].reps)?g.rows[0].reps:g.rows.map(r=>r.reps).join('/'))}</b></div>`).join('')}
+ function choose(i){
+  mission=choices[i];
+  find('#picked').innerHTML=listMoves();
+  for(const b of panel.querySelectorAll('[data-choice]'))b.setAttribute('aria-pressed',Number(b.dataset.choice)===i);
+ }
  function today(){
   clearInterval(timer);
   profile??={goal:'Fitness',gear:'Bodyweight',level:'New',minutes:20,days:3,focus:'Balanced'};
-  mission=plan(profile,history);panel.scrollTop=0;
+  choices=[0,1,2].map(i=>plan(profile,history,i));mission=choices[0];panel.scrollTop=0;
 
   const monday=new Date();monday.setHours(0,0,0,0);monday.setDate(monday.getDate()-(monday.getDay()+6)%7);
   const week=history.filter(s=>new Date(s.date)>=monday).length;
@@ -51,13 +58,21 @@ export function logger({dbAction,updateCount,renderHistory,showHistory}){
   const rest=done||week>=profile.days;
   panel.innerHTML=`<div class="line"><b>buff scan</b><button data-act="setup">Edit plan</button></div>
 
-  <h1>${draft?'Resume workout':rest?'Time to recover':mission.title}</h1>
-  <p>${profile.gear} · ${profile.goal} · ${profile.minutes} min</p>
-  ${draft?'':(rest?'<h2>Next up · '+mission.title+'</h2>':'')+mission.groups.map(g=>`<div class="move"><span>${g.name}</span><b>${needsBaseline(g,history)?'Set up':g.rows.length+' × '+(g.rows.every(r=>r.reps===g.rows[0].reps)?g.rows[0].reps:g.rows.map(r=>r.reps).join('/'))}</b></div>`).join('')}
+  <h1>${draft?'Resume workout':rest?'Next workout':'Choose a workout'}</h1>
+  <p>${rest?'Recovery day · ':''}${profile.gear} · ${profile.minutes} min</p>
+  ${draft?'':`<div class="deck">${choices.map(card).join('')}</div>
+  <div class="selectors">${choices.map((p,i)=>'<button data-act="choose" data-choice="'+i+'" aria-pressed="'+(i===0)+'">'+p.title+'</button>').join('')}</div>
+  <div id="picked">${listMoves()}</div>`}
   <button class="go" data-act="${draft?'resume':'planned'}">${draft?'Resume':rest?'Start next workout':'Start workout · ~'+profile.minutes+' min'}</button>
   <details><summary>More options</summary><div class="tabs"><button data-act="progress">Progress</button><button data-act="history">History</button><button data-act="close">Camera</button></div>
   ${draft?'':'<div class="tabs"><button data-act="live">Freestyle</button><button data-act="later">Log past workout</button></div>'}</details>`;
   panel.scrollTop=0;
+  const deck=find('.deck');
+  if(deck)deck.onscroll=()=>{
+   const width=deck.children[1].offsetLeft-deck.children[0].offsetLeft;
+   const i=Math.max(0,Math.min(2,Math.round(deck.scrollLeft/width)));
+   if(choices[i]!==mission)choose(i);
+  };
  }
  function progress(){
   const all=new Map(),muscles={};
@@ -174,6 +189,11 @@ export function logger({dbAction,updateCount,renderHistory,showHistory}){
   persist();
  };
  panel.onclick=async({target:t})=>{
+  const pick=t.closest('[data-choice]');
+  if(pick){
+   const i=Number(pick.dataset.choice),deck=find('.deck');
+   choose(i);deck.scrollLeft=deck.children[i].offsetLeft-deck.children[0].offsetLeft;return;
+  }
   const act=t.dataset.act;if(!act||working)return;
   if(act==='setup')return setup();
   if(act==='build'){

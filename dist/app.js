@@ -1,4 +1,4 @@
-import {logger,shareImage} from './logger.mjs?v=steps5';
+import {logger,shareImage} from './logger.mjs?v=map1';
 import {formGrade,recordingOptions,recordingExtension,reportData,reportCanvas,formatCalories} from './presentation.mjs';
 import {score,hitForAttempt,newHits} from './hits.mjs?v=combo3';
 import {reviewValues,exportReviewedVideo,drawCombo} from './video-export.mjs?v=pop6';

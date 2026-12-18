@@ -253,3 +253,14 @@ const chunks=[{rows:[{done:true},{done:false}]},{rows:[{done:false}]}];
 assert.deepEqual(progressCounts(chunks,chunks[0]),{sets:1,total:2,exercises:0,all:2});
 chunks[0].rows[1].done=true;
 assert.deepEqual(progressCounts(chunks,chunks[1]),{sets:0,total:1,exercises:1,all:2});
+
+import {plan,distribution} from './dist/coach.mjs';
+import {card} from './dist/muscles.mjs';
+for(const gear of ['Gym','Bodyweight','Dumbbells']){
+ const choices=[0,1,2].map(i=>plan({gear,goal:'Muscle',focus:'Balanced',level:'New',minutes:20},[],i));
+ assert.equal(new Set(choices.map(p=>p.groups.map(g=>g.name).join())).size,3);
+ for(const p of choices){
+  assert.equal(distribution(p.groups).reduce((n,x)=>n+x[1],0),100);
+  assert.ok(card(p,0).includes('<svg'));
+ }
+}

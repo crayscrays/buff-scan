@@ -237,3 +237,20 @@ body:not(.is-recording):has(#studio:not([hidden]) #cameraEmpty:not([hidden])) .b
 #log .meters progress::-moz-progress-bar{background:#d5fa48}
 #log .win{color:#d5fa48;font-size:15px;font-weight:700;margin-bottom:14px}
 #log .lift .focus{padding:12px 0}
+
+#log:has(.deck) h1{font-size:29px;margin:14px 0 0}
+#log:has(.deck) h1+p{margin:6px 0 14px}
+#log .deck{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:12px;scrollbar-width:none;padding-right:6%}
+#log .planCard{scroll-snap-align:start;flex:0 0 100%;display:block;background:#1c211e;border:1px solid #343934;border-radius:22px;padding:16px;text-align:left;white-space:normal}
+#log .planCard[aria-pressed=true]{border-color:#adcb51}
+#log .planName{display:block;font-size:22px;letter-spacing:-.7px}
+#log .split{display:grid;grid-template-columns:54% 46%;align-items:center;margin:8px 0}
+#log .split svg{width:100%;max-height:190px}
+#log .legend span{display:flex;justify-content:space-between;gap:3px;padding:5px 0;font-size:clamp(11px,3.3vw,15px)}
+#log .legend b{color:#d5fa48}
+#log .planCard small{color:#b1b9b3;font-weight:450}
+#log .selectors{display:flex;justify-content:space-between;margin:6px 0}
+#log .selectors button{font-size:13px;color:#acb4ae;background:none;padding:0 4px;border-radius:0}
+#log .selectors button[aria-pressed=true]{color:#d5fa48;border-bottom:2px solid}
+#log #picked .move{padding:10px 0;font-size:15px}
+#log:has(.deck) .go{position:sticky;bottom:0}

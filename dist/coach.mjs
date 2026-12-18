@@ -4,11 +4,17 @@ export const moves={
  Bodyweight:['Bodyweight squat','Wall push-up','Prone W raise','Glute bridge','Dead bug','Calf raise','Reverse lunge','Push-up','Bird dog','Glute bridge','Crunch','Calf raise']
 };
 export const areas=['Legs','Chest','Back','Legs','Shoulders','Back','Legs','Chest','Back','Legs','Arms','Arms'];
-export function plan(profile,history){
+export function plan(profile,history,variant=0){
  const {gear,goal,minutes,level,focus}=profile;
  const next=history.filter(s=>s.plan).length%2;
- const slots=[0,1,2,3,4,5].map(i=>i+6*next);
- if(focus!=='Balanced')slots.sort((a,b)=>Number(areas[b]===focus)-Number(areas[a]===focus));
+ const bodyOnly=gear==='Bodyweight';
+ const area=bodyOnly?['Legs','Chest','Back','Glutes','Core','Calves','Legs','Chest','Core','Glutes','Core','Calves']:areas;
+ const slots=[
+  [0,1,2,3,4,5].map(i=>i+6*next),
+  bodyOnly?[7,2,4,8,1,10]:[1,2,4,10,11,7],
+  bodyOnly?[0,3,6,5,10,4]:[0,3,6,9,2,4]
+ ][variant];
+ if(!variant&&focus!=='Balanced')slots.sort((a,b)=>Number(area[b]===focus)-Number(area[a]===focus));
  const count=level==='New'||minutes===20?2:3;
  const low=goal==='Strength'?6:goal==='Muscle'?10:12,high=low+2;
  const groups=slots.slice(0,minutes===20?3:minutes===35?4:6).map(i=>{
@@ -31,7 +37,17 @@ export function plan(profile,history){
     else hint='Repeat if comfortable';
    }
   }
-  return {name,area:areas[i],rows,hint};
+  return {name,area:area[i],rows,hint};
  });
- return {title:'Full body '+(next?'B':'A'),groups};
+ return {title:['Full body '+(next?'B':'A'),bodyOnly?'Upper & core':'Upper body',bodyOnly?'Legs & core':'Leg focus'][variant],groups};
+}
+
+export function distribution(groups){
+ const counts={};let total=0;
+ for(const g of groups){counts[g.area]=(counts[g.area]||0)+g.rows.length;total+=g.rows.length}
+ let prior=0;
+ return Object.entries(counts).sort((a,b)=>b[1]-a[1]).map(([area,count])=>{
+  const before=Math.round(prior*100/total);prior+=count;
+  return [area,Math.round(prior*100/total)-before];
+ });
 }
