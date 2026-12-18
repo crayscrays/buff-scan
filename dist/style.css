@@ -272,3 +272,15 @@ body:not(.is-recording):has(#studio:not([hidden]) #cameraEmpty:not([hidden])) .b
 #log .planRows{padding:0 16px}
 #log .planRows .move{padding:9px 0;font-size:14px;border-top:1px solid #343934;border-bottom:0}
 #log .deck .option .go{position:static;margin:12px 14px 14px;width:calc(100% - 28px)}
+
+#log .pills{display:flex;gap:5px;clear:both;padding-top:9px;min-width:84px}
+#log .pills i{flex:1;height:7px;background:#373c37;border-radius:99px}
+#log .meters label:last-child .pills i{height:12px}
+#log .pills .filled{background:#d5fa48}
+#log .pills .current{box-shadow:inset 0 0 0 1px #d5fa48}
+#log .answers{display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}
+#log .answers button{min-height:66px;font-size:18px;border-radius:18px}
+#log .answers button:first-child:nth-last-child(odd),#log .answers button[data-act=minutes]{grid-column:1/-1}
+#log .answers button[data-act=minutes]{font-size:26px;min-height:clamp(66px,11dvh,105px)}
+#log .answers button[aria-pressed=true]{background:#d5fa48;color:#101210}
+#log .daily h1:focus{outline:none}

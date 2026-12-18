@@ -35,11 +35,21 @@ export function logger({dbAction,updateCount,renderHistory,showHistory}){
  const persist=()=>{try{localStorage.setItem(draftKey,JSON.stringify(draft))}catch{find('output').textContent='Keep this screen open. Draft storage unavailable.'}};
  const profileKey='buff-plan-1';
  let profile,mission,choices;
- function setup(){
-  const fields={goal:['Muscle','Strength','Fitness'],gear:['Gym','Dumbbells','Bodyweight'],level:['New','Experienced'],minutes:[20,35,50],days:[2,3,4],focus:['Balanced','Chest','Back','Legs']};
-  const labels=['Your goal','Equipment','Experience','Minutes per workout','Workouts per week','Focus'];
-  panel.innerHTML='<h1>Your plan</h1>'+Object.entries(fields).map(([k,values],i)=>`<fieldset><legend>${labels[i]}</legend>${values.map((v,j)=>`<label><input type="radio" name="${k}" value="${v}" ${(profile?.[k]??values[0])===v?'checked':''}><span>${v}</span></label>`).join('')}</fieldset>`).join('')+'<button class="go" data-act="build">See my workout</button><button data-act="close">Other modes</button>';
-  panel.scrollTop=0;
+ const settings=[
+  ['gear','What equipment do you have?',['Gym','Dumbbells','Bodyweight']],
+  ['goal','What’s your goal?',['Muscle','Strength','Fitness']],
+  ['level','How experienced are you?',['New','Experienced']],
+  ['days','Workouts per week?',[2,3,4]]
+ ];
+ let pending;
+ function question(title,values,action,current,back,top,foot=''){
+  panel.innerHTML=`<section class="daily"><div class="line"><button data-act="${back}">‹ Back</button>${top}</div>
+   <h1 tabindex="-1">${title}</h1><div class="answers">${values.map(v=>`<button data-act="${action}" data-value="${v}" aria-pressed="${v===current}">${v==='Balanced'?'Overall':v}${action==='minutes'?' min':''}</button>`).join('')}</div>${foot}</section>`;
+  panel.scrollTop=0;find('h1')?.focus();
+ }
+ function setup(i=0){
+  const [field,title,options]=settings[i];
+  question(title,options,'setting'+i,pending[field],i?'back'+(i-1):'daily',pills('Settings',i,settings.length));
  }
  function listMoves(){return mission.groups.map(g=>`<div class="move"><span>${g.name}</span><b>${needsBaseline(g,history)?'Set up':g.rows.length+' × '+(g.rows.every(r=>r.reps===g.rows[0].reps)?g.rows[0].reps:g.rows.map(r=>r.reps).join('/'))}</b></div>`).join('')}
  function daily(){
@@ -47,16 +57,12 @@ export function logger({dbAction,updateCount,renderHistory,showHistory}){
   if(draft)return today();
   profile??={goal:'Fitness',gear:'Bodyweight',level:'New',minutes:20,days:3};
   profile.focus='Balanced';
+  question('How long today?',[20,35,50],'minutes',profile.minutes,'close','<button data-act="setup">'+profile.gear+' · Edit</button>',
+   '<div class="tabs"><button data-act="live">Freestyle</button><button data-act="later">Log past workout</button></div>');
+ }
+ function focusStep(){
   const focus=profile.gear==='Bodyweight'?['Chest','Back','Legs','Core','Glutes','Calves']:['Chest','Back','Legs','Arms','Shoulders'];
-  panel.innerHTML=`<section class="daily">
-   <div class="line"><b>buff scan</b><button data-act="setup">${profile.gear} · Edit</button></div>
-   <h1>How long today?</h1>
-   <fieldset>${[20,35,50].map(n=>`<label><input type="radio" name="duration" value="${n}" ${n===profile.minutes?'checked':''}><span>${n} min</span></label>`).join('')}</fieldset>
-   <h2>Any focus today?</h2>
-   <fieldset>${['Balanced',...focus].map(n=>`<label><input type="radio" name="area" value="${n}" ${n==='Balanced'?'checked':''}><span>${n==='Balanced'?'Overall':n}</span></label>`).join('')}</fieldset>
-   <button class="go" data-act="suggest">Show workouts</button>
-   <div class="tabs"><button data-act="close">Back</button><button data-act="live">Freestyle</button><button data-act="later">Log past workout</button></div></section>`;
-  panel.scrollTop=0;
+  question('What to focus on?', ['Balanced',...focus],'focus',profile.focus,'daily',profile.minutes+' min');
  }
  function choose(i){
   mission=choices[i];
@@ -218,15 +224,15 @@ export function logger({dbAction,updateCount,renderHistory,showHistory}){
   if(pick)return choose(Number(pick.dataset.choice));
   const act=t.dataset.act;if(!act||working)return;
   if(act==='daily')return daily();
-  if(act==='suggest'){
-   profile.minutes=Number(find('[name=duration]:checked').value);
-   profile.focus=find('[name=area]:checked').value;
-   return today();
-  }
-  if(act==='setup')return setup();
-  if(act==='build'){
-   profile=Object.fromEntries([...panel.querySelectorAll('input:checked')].map(el=>[el.name,['minutes','days'].includes(el.name)?Number(el.value):el.value]));
-   localStorage.setItem(profileKey,JSON.stringify(profile));return today();
+  if(act==='minutes'){profile.minutes=Number(t.dataset.value);return focusStep()}
+  if(act==='focus'){profile.focus=t.dataset.value;return today()}
+  if(act==='setup'){pending={...profile};return setup()}
+  if(act.startsWith('back'))return setup(Number(act.slice(4)));
+  if(act.startsWith('setting')){
+   const i=Number(act.slice(7)),field=settings[i][0];
+   pending[field]=field==='days'?Number(t.dataset.value):t.dataset.value;
+   if(i+1<settings.length)return setup(i+1);
+   profile=pending;localStorage.setItem(profileKey,JSON.stringify(profile));return daily();
   }
   if(act==='progress')return progress();
   if(act==='history'){panel.close();showHistory();return}
@@ -346,7 +352,11 @@ export function progressCounts(groups,g){
 function meters(groups,g,finished){
  const {sets,total,exercises,all}=progressCounts(groups,g);
  return `<div class="meters">
- <label>Workout <b>${exercises} / ${all} exercises</b><progress max="${all}" value="${exercises}"></progress></label>
+ <label>Workout <b>${exercises} / ${all} exercises</b>${pills('Workout',exercises,all)}</label>
  ${finished?'<div class="win" role="status">✓ '+escape(finished.name)+' complete · '+finished.rows.length+' sets</div>':''}
- <label>Current exercise <b>${sets} / ${total} sets</b><progress max="${total}" value="${sets}"></progress></label></div>`;
+ <label>Current exercise <b>${sets} / ${total} sets</b>${pills('Current exercise',sets,total)}</label></div>`;
+}
+
+function pills(name,done,count){
+ return `<span class="pills" role="progressbar" aria-label="${name}" aria-valuemin="0" aria-valuemax="${count}" aria-valuenow="${done}">${Array.from({length:count},(_,i)=>'<i class="'+(i<done?'filled':i===done?'current':'')+'"></i>').join('')}</span>`;
 }
