@@ -53,7 +53,7 @@ export function logger({dbAction,updateCount,renderHistory,showHistory}){
 
   <h1>${draft?'Resume workout':rest?'Time to recover':mission.title}</h1>
   <p>${profile.gear} · ${profile.goal} · ${profile.minutes} min</p>
-  ${draft?'':(rest?'<h2>Next up · '+mission.title+'</h2>':'')+mission.groups.map(g=>`<div class="move"><span>${g.name}</span><b>${g.rows.length} × ${g.rows.map(r=>r.reps).every(v=>v===g.rows[0].reps)?g.rows[0].reps:g.rows.map(r=>r.reps).join('/')}</b></div>`).join('')}
+  ${draft?'':(rest?'<h2>Next up · '+mission.title+'</h2>':'')+mission.groups.map(g=>`<div class="move"><span>${g.name}</span><b>${needsBaseline(g,history)?'Set up':g.rows.length+' × '+(g.rows.every(r=>r.reps===g.rows[0].reps)?g.rows[0].reps:g.rows.map(r=>r.reps).join('/'))}</b></div>`).join('')}
   <button class="go" data-act="${draft?'resume':'planned'}">${draft?'Resume':rest?'Start next workout':'Start workout · ~'+profile.minutes+' min'}</button>
   <details><summary>More options</summary><div class="tabs"><button data-act="progress">Progress</button><button data-act="history">History</button><button data-act="close">Camera</button></div>
   ${draft?'':'<div class="tabs"><button data-act="live">Freestyle</button><button data-act="later">Log past workout</button></div>'}</details>`;
@@ -89,32 +89,33 @@ export function logger({dbAction,updateCount,renderHistory,showHistory}){
   draft.groups.push({name,rows:(previous||old?.rows||[{kg:'',reps:''}]).map(r=>({kg:r.kg,reps:r.reps,done:false}))});
  }
  async function saveGroups(groups){
-   const session={id:draft.id,source:'manual',plan:draft.plan,groups,date:new Date().toISOString(),duration:draft.live?Math.round((Date.now()-draft.start)/1000):Number(draft.minutes||0)*60,stats:stats(groups,history)};
+   const session={id:draft.id,source:'manual',guidedComplete:!!draft.plan&&!nextStep(draft.groups),plan:draft.plan,groups,date:new Date().toISOString(),duration:draft.live?Math.round((Date.now()-draft.start)/1000):Number(draft.minutes||0)*60,stats:stats(groups,history)};
    working=true;
    try{await dbAction('readwrite',s=>s.put(session));localStorage.removeItem(draftKey);updateCount();renderHistory();report(session)}
    catch{if(find('.lift'))edit();find('output').textContent='Could not save. Check available storage and retry.'}
    finally{working=false}
 
  }
- function previewMove(g,body,ask){
+ function previewMove(g,body,ask,finished){
   const info=guides[key(g.name)];
   panel.innerHTML=`<section class="lesson">
    <div class="bar"><button data-act="home">Pause</button><button id="rest" data-act="skip" hidden></button><button data-act="list">Edit</button></div>
+   ${meters(draft.groups,g,finished)}
    <h1>${escape(g.name)}</h1>
    ${info?`<div class="poses">${pictures(info[0])}</div><p>${info[1]}</p>`:''}
    ${ask?`<h2>${body?'How many reps last time?':'Your last comfortable set'}</h2>
    <div class="target">${body?'':'<label><input id="priorKg" required type="number" min="0" max="9999" step=".01" inputmode="decimal" placeholder="—">kg total</label><span>×</span>'}
    <label><input id="priorReps" required type="number" min="1" max="9999" inputmode="numeric" placeholder="—">reps</label></div>`:''}
-   <h2>${ask?'Starting plan':'Suggested sets'}</h2>
-   ${g.rows.map((row,i)=>`<div class="move"><span>Set ${i+1}</span><b>${body?'':row.kg===''?'Choose kg × ':escape(row.kg)+' kg × '}${escape(row.reps)} reps</b></div>`).join('')}
+   ${ask?'':`<h2>Suggested sets</h2>
+   ${g.rows.map((row,i)=>`<div class="move"><span>Set ${i+1}</span><b>${body?'':row.kg===''?'Choose kg × ':escape(row.kg)+' kg × '}${escape(row.reps)} reps</b></div>`).join('')}`}
    ${!ask&&g.hint?`<p>${escape(g.hint)}</p>`:''}
    <output role="status"></output>
-   ${ask?'<button class="go" data-act="baseline">Update targets</button><button class="full" data-act="ignore">First time or unsure</button>':'<button class="go" data-act="beginMove">Start exercise</button>'}
+   ${ask?'<button class="go" data-act="baseline">Use my numbers</button><button class="full" data-act="ignore">Recommend for me</button>':'<button class="go" data-act="beginMove">Start exercise</button>'}
    ${!ask&&g.baseline?'<button class="full" data-act="revise">Edit previous set</button>':''}
   </section>`;
   tick();timer=setInterval(tick,1000);panel.scrollTop=0;persist();
  }
- function guide(){
+ function guide(finished){
   clearInterval(timer);
   const step=nextStep(draft.groups);
   if(!step){edit();return}
@@ -122,13 +123,13 @@ export function logger({dbAction,updateCount,renderHistory,showHistory}){
   const body=moves.Bodyweight.some(n=>key(n)===key(g.name));
   if(!g.started&&!g.rows.some(row=>row.done)){
    const ask=needsBaseline(g,history)&&!g.rows.some(row=>row.kg!==''&&!(body&&row.kg==='0'));
-   return previewMove(g,body,ask);
+   return previewMove(g,body,ask,finished);
   }
   panel.innerHTML=`<section class="lift" data-index="${i}">
-   <div class="bar"><button data-act="home">Pause</button><span>${i+1} / ${draft.groups.length} exercises</span><button data-act="list">Edit</button></div>
-   <div class="segments">${draft.groups.map((x,k)=>'<i class="'+(k<=i?'lit':'')+'"></i>').join('')}</div>
+   <div class="bar"><button data-act="home">Pause</button><button data-act="list">Edit</button></div>
+   ${meters(draft.groups,g,finished)}
    <div class="focus" data-row="${j}">
-   <small>SET ${j+1} OF ${g.rows.length}</small>
+   <small>SET ${j+1}</small>
    <h1>${escape(g.name)}</h1>
    <div class="target">
    ${body?'':`<label><input aria-label="Total kilograms" data-field="kg" required type="number" min="0" max="9999" step=".01" inputmode="decimal" value="${r.kg}" placeholder="—">kg total</label><span>×</span>`}
@@ -211,7 +212,7 @@ export function logger({dbAction,updateCount,renderHistory,showHistory}){
    r.done=true;draft.until=Date.now()+90000;
    for(const row of g.rows)if(!row.done&&row.kg==='')row.kg=r.kg;
    persist();
-   if(nextStep(draft.groups))return guide();
+   if(nextStep(draft.groups))return guide(g.rows.every(row=>row.done)?g:null);
    return saveGroups(draft.groups);
   }
 if(act==='resume')return draft.plan?guide():edit();
@@ -258,7 +259,7 @@ if(act==='resume')return draft.plan?guide():edit();
  function report(s){
   clearInterval(timer);card=null;
   const {count,reps,volume,records,xp}=s.stats;
-  panel.innerHTML='<button data-act="close">Done</button><canvas width="1080" height="1350" aria-label="Workout summary"></canvas><button class="go" data-act="share" disabled>Share workout</button><output></output>'+s.groups.map(g=>'<h2>'+escape(g.name)+'</h2><p>'+g.rows.map(r=>r.kg+' kg × '+r.reps).join(' · ')+'</p>').join('');
+  panel.innerHTML='<button data-act="close">Done</button>'+(s.guidedComplete?meters(s.groups,s.groups.at(-1),s.groups.at(-1)):'')+'<canvas width="1080" height="1350" aria-label="Workout summary"></canvas><button class="go" data-act="share" disabled>Share workout</button><output></output>'+s.groups.map(g=>'<h2>'+escape(g.name)+'</h2><p>'+g.rows.map(r=>r.kg+' kg × '+r.reps).join(' · ')+'</p>').join('');
   panel.scrollTop=0;
   const canvas=find('canvas'),c=canvas.getContext('2d');
   c.fillStyle='#101210';c.fillRect(0,0,1080,1350);
@@ -288,4 +289,16 @@ export function applyBaseline(group,kg,reps,goal){
  }
  group.baseline='entered';
  group.hint='Last time · '+(Number(kg)?kg+' kg × ':'')+reps+' reps';
+}
+
+export function progressCounts(groups,g){
+ return {sets:g.rows.filter(r=>r.done).length,total:g.rows.length,
+  exercises:groups.filter(x=>x.rows.length&&x.rows.every(r=>r.done)).length,all:groups.length};
+}
+function meters(groups,g,finished){
+ const {sets,total,exercises,all}=progressCounts(groups,g);
+ return `<div class="meters">
+ <label>Workout <b>${exercises} / ${all} exercises</b><progress max="${all}" value="${exercises}"></progress></label>
+ ${finished?'<div class="win" role="status">✓ '+escape(finished.name)+' complete · '+finished.rows.length+' sets</div>':''}
+ <label>Current exercise <b>${sets} / ${total} sets</b><progress max="${total}" value="${sets}"></progress></label></div>`;
 }

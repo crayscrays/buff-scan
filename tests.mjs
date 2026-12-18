@@ -247,3 +247,9 @@ for(const exercise of Object.values(guidedMoves).flat()){
  assert.ok(cue.length>20);
  assert.equal(pictures(id).match(/<figure>/g).length,2);
 }
+
+import {progressCounts} from './dist/logger.mjs';
+const chunks=[{rows:[{done:true},{done:false}]},{rows:[{done:false}]}];
+assert.deepEqual(progressCounts(chunks,chunks[0]),{sets:1,total:2,exercises:0,all:2});
+chunks[0].rows[1].done=true;
+assert.deepEqual(progressCounts(chunks,chunks[1]),{sets:0,total:1,exercises:1,all:2});
