@@ -334,8 +334,27 @@ const todayLift=lift('2026-12-18',16,16);
 assert.equal(performance(todayLift.groups[0].rows),'3 × 16 × 16 kg');
 assert.equal(performance([{kg:12,reps:10},{kg:16,reps:8}]),'Best · 8 × 16 kg');
 assert.equal(performance([{kg:0,reps:10}]),'1 × 10 × BW');
-assert.equal(story(todayLift,[]).mode,'Performance');
-assert.equal(story(todayLift,[lift('2026-12-11',14,16)]).Achievement.big,'16 kg');
-assert.equal(story(todayLift,[lift('2026-12-11',16,14)]).Achievement.big,'+2 reps');
-assert.equal(story(todayLift,[lift('2026-12-11',16,16),lift('2026-12-20',18,12)]).mode,'Consistency');
-console.log('Passed: share card formats, prior records and consecutive weeks.');
+assert.equal(story(todayLift,[]).big,'Day one');
+assert.match(story(todayLift,[lift('2026-12-11',14,16)]).detail,/16 kg .\+2 kg/);
+assert.match(story(todayLift,[lift('2026-12-11',16,14)]).detail,/\+2 reps at 16 kg/);
+assert.equal(story(todayLift,[lift('2026-12-11',16,16),lift('2026-12-20',18,12)]).streak,2);
+const series=[],headlines=[];
+for(let i=0;i<100;i++){
+ const x={...lift(new Date(Date.UTC(2026,0,i+1)).toISOString(),16,16),plan:'Legs focus'};
+ const h=story(x,series);
+ assert.equal(h.tag,'Leg day');
+ assert.ok(!headlines.slice(-15).includes(h.big));
+ assert.equal(h.n,i+1);
+ headlines.push(h.big);series.push(x);
+}
+assert.equal(story(series[24],series).big,headlines[24]);
+console.log('Passed 100 repeated Leg Days, stable history, PRs and set formatting.');
+import {paint as renderShare} from './dist/share.mjs';
+for(const square of [true,false]){
+ const labels=[];
+ const ctx=new Proxy({fillText:t=>labels.push(t),createLinearGradient:()=>({addColorStop(){}}),createRadialGradient:()=>({addColorStop(){}})},{get:(o,k)=>o[k]??(()=>{})});
+ const canvas={getContext:()=>ctx};
+ renderShare(canvas,series[24],story(series[24],series),square,null,{});
+ assert.equal(canvas.height,square?1080:1920);
+ assert.ok(labels.includes('LEG DAY')&&labels.includes('3 × 16 × 16 kg')&&labels.some(l=>l.includes('25 workouts')));
+}
