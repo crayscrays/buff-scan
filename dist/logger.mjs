@@ -27,7 +27,7 @@ export async function shareImage(blob){
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
 }
 import {plan,moves} from './coach.mjs?v=map1';
-import {card} from './muscles.mjs';
+import {card as planCard} from './muscles.mjs';
 export function logger({dbAction,updateCount,renderHistory,showHistory}){
  const panel=document.createElement('dialog');panel.id='log';document.body.append(panel);
  let draft,history=[],timer,card,working=false;
@@ -60,7 +60,7 @@ export function logger({dbAction,updateCount,renderHistory,showHistory}){
 
   <h1>${draft?'Resume workout':rest?'Next workout':'Choose a workout'}</h1>
   <p>${rest?'Recovery day · ':''}${profile.gear} · ${profile.minutes} min</p>
-  ${draft?'':`<div class="deck">${choices.map(card).join('')}</div>
+  ${draft?'':`<div class="deck">${choices.map(planCard).join('')}</div>
   <div class="selectors">${choices.map((p,i)=>'<button data-act="choose" data-choice="'+i+'" aria-pressed="'+(i===0)+'">'+p.title+'</button>').join('')}</div>
   <div id="picked">${listMoves()}</div>`}
   <button class="go" data-act="${draft?'resume':'planned'}">${draft?'Resume':rest?'Start next workout':'Start workout · ~'+profile.minutes+' min'}</button>
@@ -96,8 +96,15 @@ export function logger({dbAction,updateCount,renderHistory,showHistory}){
    draft=JSON.parse(localStorage.getItem(draftKey)||'null');
    if(history.some(s=>s.id===draft?.id))draft=null;
    profile=JSON.parse(localStorage.getItem(profileKey)||'null');
-   today();
-  }catch{panel.innerHTML='<button data-act="close">Back</button><p>Allow browser storage to save workouts.</p>'}
+  }catch(error){
+   console.error('Workout history or settings unavailable',error);
+   panel.innerHTML='<button data-act="close">Back</button><p>Could not read saved workouts or settings.</p><button data-act="home">Retry</button>';
+   return;
+  }
+  try{today()}catch(error){
+   console.error('Plan display failed',error);
+   panel.innerHTML='<button data-act="close">Back</button><p>Could not display your plan.</p><button data-act="setup">Edit plan</button>';
+  }
  }
  function add(name,previous){
   const old=history.find(s=>s.groups.some(g=>key(g.name)===key(name)))?.groups.find(g=>key(g.name)===key(name));

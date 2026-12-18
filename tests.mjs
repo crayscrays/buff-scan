@@ -264,3 +264,20 @@ for(const gear of ['Gym','Bodyweight','Dumbbells']){
   assert.ok(card(p,0).includes('<svg'));
  }
 }
+
+import {logger as launchLogger} from './dist/logger.mjs';
+{
+ const dialog={showModal(){this.open=true},querySelector(){return null}};
+ const env={document:globalThis.document,localStorage:globalThis.localStorage};
+ try{
+  globalThis.document={createElement:()=>dialog,body:{append(){}}};
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:()=>null}});
+  const launch=launchLogger({dbAction:async()=>[]});
+  await launch();
+  assert.equal(dialog.innerHTML.match(/class="planCard"/g)?.length,3,dialog.innerHTML);
+  assert.ok(dialog.innerHTML.includes('Start workout'));
+ }finally{
+  globalThis.document=env.document;
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:env.localStorage});
+ }
+}
