@@ -239,3 +239,11 @@ assert.equal(needsBaseline(unseen,[]),false);
 assert.deepEqual(unseen.rows.map(r=>[r.kg,r.reps,r.done]),[['42.5','9',false],['42.5','9',false]]);
 applyBaseline(unseen,'0','18','Fitness');
 assert.equal(unseen.rows[0].reps,'14');
+
+import {guides,pictures} from './dist/guides.mjs';
+import {moves as guidedMoves} from './dist/coach.mjs';
+for(const exercise of Object.values(guidedMoves).flat()){
+ const [id,cue]=guides[exercise.toLowerCase()];
+ assert.ok(cue.length>20);
+ assert.equal(pictures(id).match(/<figure>/g).length,2);
+}

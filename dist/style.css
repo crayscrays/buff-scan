@@ -213,3 +213,16 @@ body:not(.is-recording):has(#studio:not([hidden]) #cameraEmpty:not([hidden])) .b
 #log .dock .go{height:66px;font-size:21px;margin:0}
 #log .dock p{margin:12px 0}
 #log .move b{white-space:nowrap}
+
+#log .lesson .bar{display:flex;align-items:center;justify-content:space-between}
+#log .lesson h1{margin:14px 0;font-size:30px}
+#log .poses{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#log .poses figure{position:relative;margin:0;overflow:hidden;border-radius:12px;background:#242824}
+#log .poses :is(img,svg){display:block;width:100%;height:clamp(115px,20dvh,210px);object-fit:contain}
+#log .poses img{background:white}
+#log .poses figcaption{position:absolute;bottom:4px;left:4px;padding:3px 6px;background:#101210;color:#d5fa48;border-radius:6px;font-size:11px}
+#log .lesson .target input{font-size:28px}
+#log .lesson .move{padding:10px 0}
+#log .lesson output:empty{display:none}
+#log .lesson h2{margin:16px 0 4px;font-size:16px}
+#log .lesson p{margin:10px 0;line-height:1.45}

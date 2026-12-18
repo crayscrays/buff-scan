@@ -1,3 +1,4 @@
+import {guides,pictures} from './guides.mjs';
 export function nextStep(groups){
  const i=groups.findIndex(g=>g.rows.some(r=>!r.done));
  if(i<0)return null;
@@ -95,19 +96,23 @@ export function logger({dbAction,updateCount,renderHistory,showHistory}){
    finally{working=false}
 
  }
- function baseline(g,body){
-  panel.innerHTML=`<section class="lift">
-   <div class="bar"><button data-act="home">Pause</button><button data-act="ignore">Skip</button></div>
-   <div class="focus"><small>FIRST LOG</small><h1>${escape(g.name)}</h1>
-   <p>${body?'How many reps did you do last time?':'What was your last working set?'}</p>
-   <div class="target">
-   ${body?'': '<label><input id="priorKg" type="number" inputmode="decimal" min="0" max="9999" step=".01" placeholder="—" required>kg total</label><span>×</span>'}
-   <label><input id="priorReps" type="number" inputmode="numeric" min="1" max="9999" step="1" placeholder="—" required>reps</label></div>
-   <p>Use a set you could comfortably repeat.</p></div>
-   <div class="dock"><button id="rest" data-act="skip" hidden></button><output></output>
-   <button class="go" data-act="baseline">Set my targets</button>
-   <button data-act="ignore">First time doing this</button></div></section>`;
-  panel.scrollTop=0;tick();timer=setInterval(tick,1000);persist();
+ function previewMove(g,body,ask){
+  const info=guides[key(g.name)];
+  panel.innerHTML=`<section class="lesson">
+   <div class="bar"><button data-act="home">Pause</button><button id="rest" data-act="skip" hidden></button><button data-act="list">Edit</button></div>
+   <h1>${escape(g.name)}</h1>
+   ${info?`<div class="poses">${pictures(info[0])}</div><p>${info[1]}</p>`:''}
+   ${ask?`<h2>${body?'How many reps last time?':'Your last comfortable set'}</h2>
+   <div class="target">${body?'':'<label><input id="priorKg" required type="number" min="0" max="9999" step=".01" inputmode="decimal" placeholder="—">kg total</label><span>×</span>'}
+   <label><input id="priorReps" required type="number" min="1" max="9999" inputmode="numeric" placeholder="—">reps</label></div>`:''}
+   <h2>${ask?'Starting plan':'Suggested sets'}</h2>
+   ${g.rows.map((row,i)=>`<div class="move"><span>Set ${i+1}</span><b>${body?'':row.kg===''?'Choose kg × ':escape(row.kg)+' kg × '}${escape(row.reps)} reps</b></div>`).join('')}
+   ${!ask&&g.hint?`<p>${escape(g.hint)}</p>`:''}
+   <output role="status"></output>
+   ${ask?'<button class="go" data-act="baseline">Update targets</button><button class="full" data-act="ignore">First time or unsure</button>':'<button class="go" data-act="beginMove">Start exercise</button>'}
+   ${!ask&&g.baseline?'<button class="full" data-act="revise">Edit previous set</button>':''}
+  </section>`;
+  tick();timer=setInterval(tick,1000);panel.scrollTop=0;persist();
  }
  function guide(){
   clearInterval(timer);
@@ -115,7 +120,10 @@ export function logger({dbAction,updateCount,renderHistory,showHistory}){
   if(!step){edit();return}
   const {i,j,g,r,next}=step;
   const body=moves.Bodyweight.some(n=>key(n)===key(g.name));
-  if(needsBaseline(g,history)&&!g.rows.some(row=>row.kg!==''&&!(body&&row.kg==='0')))return baseline(g,body);
+  if(!g.started&&!g.rows.some(row=>row.done)){
+   const ask=needsBaseline(g,history)&&!g.rows.some(row=>row.kg!==''&&!(body&&row.kg==='0'));
+   return previewMove(g,body,ask);
+  }
   panel.innerHTML=`<section class="lift" data-index="${i}">
    <div class="bar"><button data-act="home">Pause</button><span>${i+1} / ${draft.groups.length} exercises</span><button data-act="list">Edit</button></div>
    <div class="segments">${draft.groups.map((x,k)=>'<i class="'+(k<=i?'lit':'')+'"></i>').join('')}</div>
@@ -174,13 +182,18 @@ export function logger({dbAction,updateCount,renderHistory,showHistory}){
   if(act==='progress')return progress();
   if(act==='history'){panel.close();showHistory();return}
   if(act==='home')return open();
-    if(act==='baseline'||act==='ignore'){
+    if(act==='beginMove'){nextStep(draft.groups).g.started=true;return guide()}
+  if(act==='revise'){
+   const {g}=nextStep(draft.groups);
+   clearInterval(timer);return previewMove(g,moves.Bodyweight.some(n=>key(n)===key(g.name)),true);
+  }
+  if(act==='baseline'||act==='ignore'){
    const {g}=nextStep(draft.groups);
    if(act==='baseline'){
     for(const input of panel.querySelectorAll('.target input'))if(!input.reportValidity())return;
-    applyBaseline(g,find('#priorKg')?.value??'0',find('#priorReps').value,profile.goal);
+    g.original??={rows:g.rows.map(r=>({...r})),hint:g.hint};applyBaseline(g,find('#priorKg')?.value??'0',find('#priorReps').value,profile.goal);
    }else{
-    g.baseline='skipped';
+    if(g.original){g.rows=g.original.rows;g.hint=g.original.hint;delete g.original}g.baseline='skipped';
     if(moves.Bodyweight.some(n=>key(n)===key(g.name)))for(const row of g.rows)row.kg='0';
    }
    return guide();
