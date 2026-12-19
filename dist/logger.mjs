@@ -1,4 +1,4 @@
-import {mountCard} from './share.mjs?v=simple9';
+import {mountCard} from './share.mjs?v=vertical10';
 import {guides,pictures} from './guides.mjs';
 export function nextStep(groups){
  const i=groups.findIndex(g=>g.rows.some(r=>!r.done));
@@ -50,7 +50,7 @@ export function logger({dbAction,updateCount,renderHistory,showHistory}){
  ];
  let pending;
  function question(title,values,action,current,back,top,foot=''){
-  panel.innerHTML=`<section class="daily"><div class="line"><button data-act="${back}">‹ Back</button>${top}</div>
+  panel.innerHTML=`<section class="daily"><div class="line"><button data-act="${back}" class="navBack" aria-label="Go back"></button>${top}</div>
    <h1 tabindex="-1">${title}</h1><div class="answers">${values.map(v=>`<button data-act="${action}" data-value="${v}" aria-pressed="${v===current}">${v==='Balanced'?'Overall':v}${action==='minutes'?' min':''}</button>`).join('')}</div>${foot}</section>`;
   panel.scrollTop=0;find('h1')?.focus();
  }
@@ -59,16 +59,17 @@ export function logger({dbAction,updateCount,renderHistory,showHistory}){
   question(title,options,'setting'+i,pending[field],i?'back'+(i-1):'daily',pills('Settings',i,settings.length));
  }
  function listMoves(){return mission.groups.map(g=>`<div class="move"><span>${g.name}</span><b>${needsBaseline(g,history)?'New':g.rows.length+' × '+(g.rows.every(r=>r.reps===g.rows[0].reps)?g.rows[0].reps:g.rows.map(r=>r.reps).join('/'))}</b></div>`).join('')}
- function daily(){
+ function daily(keepFocus=false){
   clearInterval(timer);
   if(draft)return today();
   profile??={goal:'Fitness',gear:'Bodyweight',level:'New',minutes:20,days:3};
-  profile.focus='Balanced';
+  if(!keepFocus)profile.focus='Balanced';
   question('How long today?',[20,35,50],'minutes',profile.minutes,'close','<button data-act="setup">'+profile.gear+' · Edit</button>',
    '<button class="full" data-act="later">Log completed workout</button><details><summary>More options</summary><button data-act="live">Freestyle</button></details>');
  }
  function focusStep(){
   const focus=profile.gear==='Bodyweight'?['Chest','Back','Legs','Core','Glutes','Calves']:['Chest','Back','Legs','Arms','Shoulders'];
+  if(!focus.includes(profile.focus))profile.focus='Balanced';
   question('What to focus on?', ['Balanced',...focus],'focus',profile.focus,'daily',profile.minutes+' min');
  }
  function choose(i){
@@ -87,17 +88,17 @@ export function logger({dbAction,updateCount,renderHistory,showHistory}){
     ${selected?'<div class="planRows">'+listMoves()+'</div><button class="go" data-act="planned">Start workout</button>':''}</article>`;
   }).join('');
  }
- function today(){
+ function today(selection=0){
   clearInterval(timer);
   profile??={goal:'Fitness',gear:'Bodyweight',level:'New',minutes:20,days:3,focus:'Balanced'};
-  choices=[0,1,2].map(i=>plan(profile,history,i));mission=choices[0];panel.scrollTop=0;
+  choices=[0,1,2].map(i=>plan(profile,history,i));mission=choices[selection]||choices[0];panel.scrollTop=0;
 
   const monday=new Date();monday.setHours(0,0,0,0);monday.setDate(monday.getDate()-(monday.getDay()+6)%7);
   const week=history.filter(s=>new Date(s.date)>=monday).length;
   const done=history.some(s=>new Date(s.date).toDateString()===new Date().toDateString());
   const rest=done||week>=profile.days;
   panel.innerHTML=`<section class="plans">
-   <div class="line"><button data-act="${draft?'close':'refocus'}">‹ Back</button><button data-act="progress">Progress</button></div>
+   <div class="line"><button data-act="${draft?'close':'refocus'}" class="navBack" aria-label="Go back"></button><button data-act="progress">Progress</button></div>
    <h1>${draft?'Pick up where you left off':rest?'Next workout':'Choose a workout'}</h1>
    ${draft?`<p>${escape(draft.plan||'Workout')} · ${draft.groups.flatMap(g=>g.rows).filter(r=>r.done).length} sets done</p><button class="go" data-act="resume">Resume</button><button class="full" data-act="discard">Discard draft</button>`:`<p>${rest?'Recovery day · ':''}${profile.minutes} min · ${profile.gear} · ${profile.focus==='Balanced'?'Overall':profile.focus}</p><div class="deck">${cards()}</div>`}
   </section>`;
@@ -111,7 +112,7 @@ export function logger({dbAction,updateCount,renderHistory,showHistory}){
    if(!all.has(k))all.set(k,[]);
    all.get(k).push({date:s.date,...g});
   }
-  panel.innerHTML='<button data-act="plans">‹ Back</button><h1>Progress</h1><p>'+history.reduce((n,s)=>n+s.stats.xp,0)+' XP</p>'+(!all.size?'<p>Complete your first workout to see your progress.</p>':'')+
+  panel.innerHTML='<button data-act="plans" class="navBack" aria-label="Go back"></button><h1>Progress</h1><p>'+history.reduce((n,s)=>n+s.stats.xp,0)+' XP</p>'+(!all.size?'<p>Complete your first workout to see your progress.</p>':'')+
   Object.entries(muscles).map(([area,n])=>'<div class="move">'+area+'<b>'+n+' sets · Lv '+(1+Math.floor(n/10))+'</b></div>').join('')+
   [...all.values()].map(list=>`<details><summary>${escape(list[0].name)} · ${list.length} sessions</summary>${list.map(g=>'<p>'+new Date(g.date).toLocaleDateString()+' · '+g.rows.map(r=>r.kg+' kg × '+r.reps).join(' / ')+'</p>').join('')}</details>`).join('');
   panel.scrollTop=0;
@@ -130,12 +131,12 @@ export function logger({dbAction,updateCount,renderHistory,showHistory}){
    profile=JSON.parse(localStorage.getItem(profileKey)||'null');
   }catch(error){
    console.error('Workout history or settings unavailable',error);
-   panel.innerHTML='<button data-act="close">Back</button><p>Could not read saved workouts or settings.</p><button data-act="home">Retry</button>';
+   panel.innerHTML='<button data-act="close" class="navBack" aria-label="Go back"></button><p>Could not read saved workouts or settings.</p><button data-act="home">Retry</button>';
    return;
   }
   try{daily()}catch(error){
    console.error('Plan display failed',error);
-   panel.innerHTML='<button data-act="close">Back</button><p>Could not display your plan.</p><button data-act="setup">Edit plan</button>';
+   panel.innerHTML='<button data-act="close" class="navBack" aria-label="Go back"></button><p>Could not display your plan.</p><button data-act="setup">Edit plan</button>';
   }
  }
  function add(name,previous){
@@ -247,7 +248,7 @@ export function logger({dbAction,updateCount,renderHistory,showHistory}){
   clearInterval(timer);
   options=[...new Set([...history.flatMap(s=>s.groups.map(g=>g.name)),...library,...Object.values(moves).flat()])];
   const empty=!draft.groups.length;
-  panel.innerHTML=`<div class="line"><button data-act="home">‹ Back</button>${empty?'':'<button data-act="discard">Discard</button>'}</div>
+  panel.innerHTML=`<div class="line"><button data-act="${empty?'exitLog':'home'}" class="navBack"  aria-label="Go back"></button>${empty?'':'<button data-act="discard">Discard</button>'}</div>
    <section class="quickLog"><h1>Log workout</h1>
    ${draft.groups.map((g,i)=>`<article data-index="${i}"><h2>${escape(g.name)}</h2>
     <div class="row"><span>Set</span><span>Total kg</span><span>Reps</span></div>
@@ -315,7 +316,7 @@ export function logger({dbAction,updateCount,renderHistory,showHistory}){
    const field=entry.querySelector('input[value=""]')||entry.querySelector('input');
    field.focus();field.select();return;
   }
-  if(act==='plans')return today();if(act==='refocus')return focusStep();if(act==='daily')return daily();
+  if(act==='plans')return today(choices.indexOf(mission));if(act==='refocus')return focusStep();if(act==='daily')return daily(true);
   if(act==='minutes'){profile.minutes=Number(t.dataset.value);return focusStep()}
   if(act==='focus'){profile.focus=t.dataset.value;return today()}
   if(act==='setup'){pending={...profile};return setup()}
@@ -329,6 +330,7 @@ export function logger({dbAction,updateCount,renderHistory,showHistory}){
   if(act==='progress')return progress();
   if(act==='history'){panel.close();showHistory();return}
   if(act==='home')return open();
+  if(act==='exitLog'){draft=null;return daily(true)}
     if(act==='beginMove'){nextStep(draft.groups).g.started=true;return guide()}
   if(act==='revise'){
    const {g}=nextStep(draft.groups);
