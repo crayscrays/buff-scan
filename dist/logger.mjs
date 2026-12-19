@@ -1,4 +1,4 @@
-import {mountCard} from './share.mjs?v=wheels11';
+import {mountCard} from './share.mjs?v=entry12';
 import {guides,pictures} from './guides.mjs';
 export function nextStep(groups){
  const i=groups.findIndex(g=>g.rows.some(r=>!r.done));
@@ -286,9 +286,15 @@ export function logger({dbAction,updateCount,renderHistory,showHistory}){
    ${editingIndex>=0?'<button data-act="deleteMove">Remove</button>':''}</div>
    <h1>${escape(name)}</h1>
    ${single?'<div class="setStrip">'+rows.map((_,i)=>'<button data-act="selectSet" data-index="'+i+'" aria-pressed="'+(i===individual)+'">Set '+(i+1)+'</button>').join('')+'</div>':''}
-   <div class="wheels">${(single?['reps','kg']:['sets','reps','kg']).map(k=>`<div>${{sets:'Sets',reps:'Reps',kg:'Total kg'}[k]}<span class="roller" data-dial="${k}"><span></span><input aria-label="${k}" type="number" step="${k==='kg'?'.01':'1'}" min="${k==='kg'?0:1}" max="${k==='sets'?100:9999}" inputmode="${k==='kg'?'decimal':'numeric'}" required value="${k==='sets'?rows.length:row[k]}"><span></span></span></div>`).join('')}</div>
-   <p>Scroll to adjust or tap a number · 0 kg for bodyweight</p>
-   <div class="setTools">${single?'<button data-act="dropSet" '+(rows.length<2?'disabled':'')+'>Remove set</button>':'<button data-act="selectSet" data-index="0">Edit individual sets</button>'}<button data-act="appendSet">+ Set</button></div>
+   <div class="counters">${(single?['reps','kg']:['sets','reps','kg']).map(k=>{
+    const title={sets:'Sets',reps:single?'Reps':'Reps per set',kg:'Weight'}[k];
+    return `<div class="counter"><label for="log-${k}">${title}${k==='kg'?'<small>Total kg</small>':''}</label>
+     <div class="roller" data-dial="${k}"><button aria-label="Decrease ${title}">−</button>
+     <input id="log-${k}" type="number" step="${k==='kg'?'.01':'1'}" min="${k==='kg'?0:1}" max="${k==='sets'?100:9999}" inputmode="${k==='kg'?'decimal':'numeric'}" required value="${k==='sets'?rows.length:row[k]}">
+     <button aria-label="Increase ${title}">+</button></div></div>`;
+   }).join('')}</div>
+   <div class="increments">${[0,2.5,5,10].map(n=>'<button data-weight="'+n+'">'+(n?'+'+n:'Bodyweight')+'</button>').join('')}</div>
+   <div class="setTools">${single?'<button data-act="dropSet" '+(rows.length<2?'disabled':'')+'>Remove set</button><button data-act="appendSet">+ Set</button>':'<button data-act="selectSet" data-index="0">Edit sets individually ›</button>'}</div>
    <details><summary>Effort (optional)</summary><div class="effort">${['Easy','Right','Hard'].map(v=>`<button data-act="moveFeel" data-value="${v}" aria-pressed="${v===feel}">${v==='Right'?'Just right':v}</button>`).join('')}</div></details>
    <button class="go" data-act="saveMove">Save exercise</button><output></output></section>`;
   panel.scrollTop=0;
@@ -299,8 +305,9 @@ export function logger({dbAction,updateCount,renderHistory,showHistory}){
    function update(){
     if(!input.validity.valid)return;
     const v=+input.value;
-    roller.firstElementChild.textContent=v-step>=+input.min?value(v-step):'';
-    roller.lastElementChild.textContent=v+step<=+input.max?value(v+step):'';
+    roller.firstElementChild.disabled=v<=+input.min;
+    roller.lastElementChild.disabled=v>=+input.max;
+    if(k==='kg')find('[data-weight="0"]')?.setAttribute('aria-pressed',String(v===0));
     if(k==='sets'){
      while(rows.length<v)rows.push({...rows.at(-1)});
      rows.length=v;
@@ -312,19 +319,24 @@ export function logger({dbAction,updateCount,renderHistory,showHistory}){
    }
    input.oninput=update;input.onfocus=()=>input.select();update();
    let drag;
+   roller.firstElementChild.onclick=()=>shift(-1);
+   roller.lastElementChild.onclick=()=>shift(1);
+   if(k==='kg')for(const btn of panel.querySelectorAll('[data-weight]'))btn.onclick=()=>{
+    const n=+btn.dataset.weight;
+    if(n)shift(n/step);else{input.value=0;update()}
+   };
    roller.onpointerdown=e=>{
-    if(e.button!==0)return;
+    if(e.button!==0||e.target?.tagName==='BUTTON')return;
     drag={start:e.clientY,last:e.clientY,moved:false};
    };
    roller.onpointermove=e=>{
     if(!drag)return;
     const n=Math.trunc((drag.last-e.clientY)/24);
-    if(n){roller.setPointerCapture(e.pointerId);drag.moved=true;drag.last-=n*24;shift(n)}
+    if(n){input.blur?.();roller.setPointerCapture(e.pointerId);drag.moved=true;drag.last-=n*24;shift(n)}
    };
    roller.onpointercancel=()=>drag=null;
    roller.onpointerup=e=>{
     if(!drag)return;
-    if(!drag.moved&&e.target!==input)shift(e.clientY<roller.getBoundingClientRect().top+roller.clientHeight/2?-1:1);
     drag=null;
    };
    roller.onwheel=e=>{e.preventDefault();if(e.deltaY)shift(Math.sign(e.deltaY))};

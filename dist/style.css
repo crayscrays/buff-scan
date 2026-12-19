@@ -428,18 +428,27 @@ body:not(.is-recording):has(#studio:not([hidden]) #cameraEmpty:not([hidden])){
 #log .logged strong{font-size:18px;overflow-wrap:anywhere}
 #log .logged span{color:#bbc4b9;font-size:14px}
 #log .quickLog [data-act=anotherMove]{margin-top:22px;color:#d5fa48}
-#log .adjust{text-align:center}
-#log .adjust h1{margin:clamp(18px,7svh,60px) 0 28px;overflow-wrap:anywhere}
-#log .wheels{display:flex;gap:6px;color:#aab5a8;font-size:14px;margin-top:20px}
-#log .wheels>div{flex:1;min-width:0}
-#log .roller{display:grid;grid-template-rows:52px 72px 52px;margin-top:10px;align-items:center;touch-action:none;user-select:none;cursor:ns-resize;color:#859183;font-size:23px;font-variant-numeric:tabular-nums}
-#log .roller input{touch-action:none;appearance:textfield;width:100%;height:100%;font:700 clamp(22px,7vw,32px) system-ui;letter-spacing:-1px;text-align:center;color:#d5fa48;background:#252c21;border:1px solid #36402d;border-radius:16px;padding:0}
-#log .roller input::-webkit-inner-spin-button,#log .roller input::-webkit-outer-spin-button{appearance:none}
-#log .adjust p{font-size:13px;color:#a8b2a7}
-#log .setStrip,#log .setTools{display:flex;gap:8px;overflow:auto;margin:18px 0}
-#log .setStrip button{flex:none}
-#log .setStrip button[aria-pressed=true]{background:#d5fa48;color:#101210}
-#log .setTools button{flex:auto}
-#log .setTools button:last-child{color:#d5fa48}
-
 #log .logged>*{pointer-events:none}
+#log .adjust h1{font:780 clamp(30px,8.6vw,42px)/1.08 system-ui;letter-spacing:-.045em;margin:clamp(20px,5svh,48px) 0 12px;overflow-wrap:anywhere}
+#log .counters{margin-top:clamp(20px,4svh,42px)}
+#log .counter{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:clamp(74px,11svh,100px);border-top:1px solid #303631}
+#log .counter label{display:block;font:550 16px system-ui;letter-spacing:-.3px;color:#eef1ec;margin:0}
+#log .counter small{display:block;font:500 13px system-ui;color:#aeb6ad;margin-top:2px}
+#log .roller{display:grid;grid-template-columns:46px minmax(0,1fr) 46px;align-items:center;width:clamp(175px,53vw,224px);flex:none}
+#log .roller button{border-radius:50%;background:#262c27;font:400 26px system-ui;padding:0;color:#f1f5ed;touch-action:manipulation}
+#log .roller button:active,#log .increments button:active{background:#d5fa48;color:#101411}
+#log .roller button:disabled{opacity:.35}
+#log .roller input{touch-action:none;appearance:textfield;min-width:0;width:100%;height:58px;font:680 clamp(25px,7vw,32px) system-ui;letter-spacing:-1px;text-align:center;color:#fff;background:none;border:0;border-radius:12px;padding:0;font-variant-numeric:tabular-nums;cursor:ns-resize}
+#log .roller input:focus{background:#242d21;outline:1px solid #d5fa48}
+#log .roller input::-webkit-inner-spin-button,#log .roller input::-webkit-outer-spin-button{appearance:none}
+#log .increments,#log .setStrip,#log .setTools{display:flex;gap:7px;overflow:auto}
+#log .increments button{font-size:14px;padding:0 9px;flex:1;border-radius:14px;font-weight:550;white-space:nowrap;touch-action:manipulation}
+#log .increments button:first-child{flex:1.7}
+#log .increments button[aria-pressed=true],#log .setStrip button[aria-pressed=true]{background:#313e1d;color:#d5fa48}
+#log .setStrip{margin-top:20px}
+#log .setStrip button{flex:none}
+#log .setTools{margin-top:16px}
+#log .setTools button{background:none;color:#d5fa48;padding:0 4px;flex:auto;font-size:15px}
+#log .adjust details{margin:4px 0;text-align:center}
+#log .adjust summary{font-size:14px;color:#afb7af}
+@media(max-width:355px){#log .roller{width:166px}#log .counter label{font-size:14px}#log .increments button{font-size:13px;padding:0 6px}}
