@@ -1,4 +1,4 @@
-import {mountCard} from './share.mjs?v=guide13';
+import {mountCard} from './share.mjs?v=quick14';
 import {guides,pictures} from './guides.mjs';
 export function nextStep(groups){
  const i=groups.findIndex(g=>g.rows.some(r=>!r.done));
@@ -241,7 +241,7 @@ export function logger({dbAction,updateCount,renderHistory,showHistory}){
     matches.map(n=>'<button data-act="pickMove" data-name="'+escape(n)+'">'+escape(n)+'</button>').join('')+
     (custom?'<button class="custom" data-act="pickMove" data-name="'+escape(q)+'">Add “'+escape(q)+'”</button>':'');
  }
- let pendingMove,editingIndex,individual,entryStep,repeatable;
+ let pendingMove,editingIndex;
  function openLogEntry(search=false){
   clearInterval(timer);panel.scrollTop=0;
   const empty=!draft.groups.length;
@@ -270,94 +270,32 @@ export function logger({dbAction,updateCount,renderHistory,showHistory}){
   searchResults();input.focus();
  }
  function startMove(name,index){
-  editingIndex=index;entryStep=0;
-  const prior=draft.groups[index]||history.flatMap(s=>s.groups).find(g=>key(g.name)===key(name));
-  const rows=prior?.rows.map(r=>({kg:String(r.kg||0),reps:String(r.reps||10),done:false}))||
-   Array.from({length:3},()=>({kg:'0',reps:'10',done:false}));
-  repeatable=index<0&&!!prior;
-  pendingMove={name,rows,feel:draft.groups[index]?.feel};
-  individual=rows.every(r=>r.kg===rows[0].kg&&r.reps===rows[0].reps)?-1:0;
-  moveScreen();
- }
- function moveScreen(){
-  const {name,rows,feel}=pendingMove;
-  const single=individual>=0,row=rows[Math.max(0,individual)];
-  const field=['sets','reps','kg'][entryStep];
-  const finish=single||entryStep===2;
-  const title=single?name:['How many sets?','How many reps per set?','How much weight?'][entryStep];
-  const recap=[name,entryStep>0?rows.length+(rows.length===1?' set':' sets'):'',entryStep>1?row.reps+' reps':''].filter(Boolean).join(' · ');
-  const back=!single&&entryStep?'previousField':editingIndex>=0?'overview':'anotherMove';
-  panel.innerHTML=`<section class="quickLog adjust ${single?'':'oneField'}">
-   <div class="line"><button class="navBack" data-act="${back}" aria-label="Go back"></button>
-   ${single?'':pills('Log exercise',entryStep,3)}
-   ${editingIndex>=0&&(single||!entryStep)?'<button data-act="deleteMove">Remove</button>':'<span></span>'}</div>
-   ${single?'':'<p class="recap">'+escape(recap)+'</p>'}
-   <h1 tabindex="-1">${escape(title)}</h1>
-   ${!single&&finish?'<p class="unitHint">Total kg per rep · Use 0 for bodyweight</p>':''}
-   ${single?'<div class="setStrip">'+rows.map((_,i)=>'<button data-act="selectSet" data-index="'+i+'" aria-pressed="'+(i===individual)+'">Set '+(i+1)+'</button>').join('')+'</div>':''}
-   <div class="counters">${(single?['reps','kg']:[field]).map(k=>{
-    const title={sets:'Sets',reps:single?'Reps':'Reps per set',kg:'Weight'}[k];
-    return `<div class="counter"><label for="log-${k}">${title}${k==='kg'?'<small>Total kg</small>':''}</label>
-     <div class="roller" data-dial="${k}"><button aria-label="Decrease ${title}">−</button>
-     <input id="log-${k}" type="number" step="${k==='kg'?'.01':'1'}" min="${k==='kg'?0:1}" max="${k==='sets'?100:9999}" inputmode="${k==='kg'?'decimal':'numeric'}" required value="${k==='sets'?rows.length:row[k]}">
-     <button aria-label="Increase ${title}">+</button></div></div>`;
-   }).join('')}</div>
-   ${!finish?'<div class="presets">'+(entryStep?[6,8,10,12,15]:[1,2,3,4,5]).map(n=>'<button data-act="preset" data-value="'+n+'">'+n+'</button>').join('')+'</div>':''}
-   ${!entryStep&&repeatable&&!single?'<button class="repeatEntry" data-act="saveMove">Repeat last · '+rows.length+' × '+row.reps+' · '+(+row.kg?row.kg+' kg':'Bodyweight')+'</button>':''}
-   ${finish?`<div class="increments">${[0,2.5,5,10].map(n=>'<button data-weight="'+n+'">'+(n?'+'+n:'Bodyweight')+'</button>').join('')}</div>
-   <div class="setTools">${single?'<button data-act="dropSet" '+(rows.length<2?'disabled':'')+'>Remove set</button><button data-act="appendSet">+ Set</button>':'<button data-act="selectSet" data-index="0">Edit sets individually ›</button>'}</div>
-   <details><summary>Effort (optional)</summary><div class="effort">${['Easy','Right','Hard'].map(v=>`<button data-act="moveFeel" data-value="${v}" aria-pressed="${v===feel}">${v==='Right'?'Just right':v}</button>`).join('')}</div></details>
-   ` : ''}
-   <button class="go" data-act="${finish?'saveMove':'nextField'}">${finish?'Save exercise':entryStep?'Next · Weight':'Next · Reps'}</button><output></output></section>`;
-  panel.scrollTop=0;find('h1')?.focus({preventScroll:true});
-  find('[aria-pressed=true][data-act=selectSet]')?.scrollIntoView({block:'nearest',inline:'center'});
-  for(const roller of panel.querySelectorAll('.roller')){
-   const k=roller.dataset.dial,input=roller.querySelector('input'),step=k==='kg'?.5:1;
-   const value=n=>Math.round(n*100)/100;
-   function update(){
-    if(!input.validity.valid)return;
-    const v=+input.value;
-    if(!single&&input.style)input.style.fontSize=input.value.length>3?Math.max(22,148/input.value.length)+"px":"";
-    for(const b of panel.querySelectorAll('[data-act=preset]'))b.setAttribute('aria-pressed',String(+b.dataset.value===v));
-    roller.firstElementChild.disabled=v<=+input.min;
-    roller.lastElementChild.disabled=v>=+input.max;
-    if(k==='kg')find('[data-weight="0"]')?.setAttribute('aria-pressed',String(v===0));
-    if(k==='sets'){
-     while(rows.length<v)rows.push({...rows.at(-1)});
-     rows.length=v;
-    }else for(const r of single?[row]:rows)r[k]=String(v);
-   }
-   function shift(delta){
-    input.value=value(Math.max(+input.min,Math.min(+input.max,+input.value+delta*step)));
-    input.oninput();
-   }
-   input.oninput=()=>{repeatable=false;find('.repeatEntry')?.remove();update()};
+  editingIndex=index;
+  const previous=draft.groups[index]||history.flatMap(s=>s.groups).find(g=>key(g.name)===key(name));
+  pendingMove={name,feel:draft.groups[index]?.feel,rows:previous?.rows.map(r=>({kg:String(r.kg||0),reps:String(r.reps||10),done:false}))||Array.from({length:3},()=>({kg:'0',reps:'10',done:false}))};
+  const rows=pendingMove.rows;
+  panel.innerHTML=`<section class="quickLog simpleEntry">
+   <div class="line"><button class="navBack" data-act="${index>=0?'overview':'anotherMove'}" aria-label="Go back"></button>
+   ${index>=0?'<button data-act="deleteMove">Remove</button>':''}</div>
+   <h1>${escape(name)}</h1>
+   ${['sets','reps','kg'].map((k,i)=>{
+    const same=i===0||rows.every(r=>+r[k]===+rows[0][k]);
+    return `<label><span>${['Sets','Reps','Weight (kg)'][i]}</span>
+     <input data-entry="${k}" type="number" min="${i===2?0:1}" max="${i===0?Math.max(100,rows.length):9999}" step="${i===2?'0.01':1}" inputmode="${i===2?'decimal':'numeric'}" enterkeyhint="${i===2?'done':'next'}" ${same?'required':'placeholder="Varies"'} value="${i===0?rows.length:same?rows[0][k]:''}"></label>`;
+   }).join('')}
+   <button class="go" data-act="saveMove">Save exercise</button><output></output>
+  </section>`;
+  panel.scrollTop=0;
+  const fields=[...panel.querySelectorAll('[data-entry]')];
+  fields.forEach((input,i)=>{
    input.onfocus=()=>input.select();
-   input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();find('.adjust .go')?.click()}};
-   update();
-   let drag;
-   roller.firstElementChild.onclick=()=>shift(-1);
-   roller.lastElementChild.onclick=()=>shift(1);
-   if(k==='kg')for(const btn of panel.querySelectorAll('[data-weight]'))btn.onclick=()=>{
-    const n=+btn.dataset.weight;
-    if(n)shift(n/step);else{input.value=0;update()}
+   input.onkeydown=e=>{
+    if(e.key!=='Enter')return;
+    e.preventDefault();
+    if(!input.reportValidity())return;
+    if(fields[i+1])fields[i+1].focus();else find('[data-act=saveMove]').click();
    };
-   roller.onpointerdown=e=>{
-    if(e.button!==0||e.target?.tagName==='BUTTON')return;
-    drag={start:e.clientY,last:e.clientY,moved:false};
-   };
-   roller.onpointermove=e=>{
-    if(!drag)return;
-    const n=Math.trunc((drag.last-e.clientY)/24);
-    if(n){input.blur?.();roller.setPointerCapture(e.pointerId);drag.moved=true;drag.last-=n*24;shift(n)}
-   };
-   roller.onpointercancel=()=>drag=null;
-   roller.onpointerup=e=>{
-    if(!drag)return;
-    drag=null;
-   };
-   roller.onwheel=e=>{e.preventDefault();if(e.deltaY)shift(Math.sign(e.deltaY))};
-  }
+  });
  }
  function edit(){
   if(!draft.live)return openLogEntry();
@@ -390,39 +328,23 @@ export function logger({dbAction,updateCount,renderHistory,showHistory}){
   const pick=t.closest('[data-choice]');
   if(pick)return choose(Number(pick.dataset.choice));
   const act=t.dataset.act;if(!act||working)return;
-  if(act==='previousField'){entryStep--;return moveScreen()}
-  if(act==='nextField'||act==='preset'){
-   const input=find('.roller input');
-   if(act==='preset'){input.value=t.dataset.value;input.oninput()}
-   if(!input.reportValidity())return;
-   entryStep=Math.min(2,entryStep+1);return moveScreen();
-  }
   if(act==='pickMove')return startMove(t.dataset.name,draft.groups.findIndex(g=>key(g.name)===key(t.dataset.name)));
   if(act==='editMove'){const idx=+t.dataset.index;return startMove(draft.groups[idx].name,idx)}
   if(act==='anotherMove'||act==='overview')return openLogEntry(act==='anotherMove');
   if(act==='deleteMove'){
    draft.groups.splice(editingIndex,1);return openLogEntry();
   }
-  if(act==='moveFeel'){
-   pendingMove.feel=t.dataset.value;
-   for(const b of t.parentElement.querySelectorAll('button'))b.setAttribute('aria-pressed',b===t);
-   return;
-  }
-  if(['selectSet','appendSet','dropSet','saveMove'].includes(act)){
-   for(const input of panel.querySelectorAll('.roller input'))if(!input.reportValidity())return;
-   const rows=pendingMove.rows;
-   if(act==='saveMove'){
-    if(editingIndex<0)draft.groups.push(pendingMove);else draft.groups[editingIndex]=pendingMove;
-    pendingMove=null;return openLogEntry();
-   }
-   if(act==='selectSet')individual=+t.dataset.index;
-   if(act==='appendSet'){
-    rows.push({...rows.at(-1)});individual=rows.length-1;
-   }
-   if(act==='dropSet'&&rows.length>1){
-    rows.splice(individual,1);individual=Math.min(individual,rows.length-1);
-   }
-   return moveScreen();
+  if(act==='saveMove'){
+   const inputs=[...panel.querySelectorAll('[data-entry]')];
+   for(const field of inputs)if(!field.reportValidity())return;
+   const [sets,reps,kg]=inputs.map(f=>f.value);
+   const old=pendingMove.rows;
+   pendingMove.rows=Array.from({length:Number(sets)},(_,i)=>{
+    const prior=old[i]||old.at(-1);
+    return {reps:reps||prior.reps,kg:kg||prior.kg,done:false};
+   });
+   if(editingIndex<0)draft.groups.push(pendingMove);else draft.groups[editingIndex]=pendingMove;
+   pendingMove=null;return openLogEntry();
   }
   if(act==='plans')return today(choices.indexOf(mission));if(act==='refocus')return focusStep();if(act==='daily')return daily(true);
   if(act==='minutes'){profile.minutes=Number(t.dataset.value);return focusStep()}

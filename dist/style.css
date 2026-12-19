@@ -429,46 +429,9 @@ body:not(.is-recording):has(#studio:not([hidden]) #cameraEmpty:not([hidden])){
 #log .logged span{color:#bbc4b9;font-size:14px}
 #log .quickLog [data-act=anotherMove]{margin-top:22px;color:#d5fa48}
 #log .logged>*{pointer-events:none}
-#log .adjust h1{font:780 clamp(30px,8.6vw,42px)/1.08 system-ui;letter-spacing:-.045em;margin:clamp(20px,5svh,48px) 0 12px;overflow-wrap:anywhere}
-#log .counters{margin-top:clamp(20px,4svh,42px)}
-#log .counter{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:clamp(74px,11svh,100px);border-top:1px solid #303631}
-#log .counter label{display:block;font:550 16px system-ui;letter-spacing:-.3px;color:#eef1ec;margin:0}
-#log .counter small{display:block;font:500 13px system-ui;color:#aeb6ad;margin-top:2px}
-#log .roller{display:grid;grid-template-columns:46px minmax(0,1fr) 46px;align-items:center;width:clamp(175px,53vw,224px);flex:none}
-#log .roller button{border-radius:50%;background:#262c27;font:400 26px system-ui;padding:0;color:#f1f5ed;touch-action:manipulation}
-#log .roller button:active,#log .increments button:active{background:#d5fa48;color:#101411}
-#log .roller button:disabled{opacity:.35}
-#log .roller input{touch-action:none;appearance:textfield;min-width:0;width:100%;height:58px;font:680 clamp(25px,7vw,32px) system-ui;letter-spacing:-1px;text-align:center;color:#fff;background:none;border:0;border-radius:12px;padding:0;font-variant-numeric:tabular-nums;cursor:ns-resize}
-#log .roller input:focus{background:#242d21;outline:1px solid #d5fa48}
-#log .roller input::-webkit-inner-spin-button,#log .roller input::-webkit-outer-spin-button{appearance:none}
-#log .increments,#log .setStrip,#log .setTools{display:flex;gap:7px;overflow:auto}
-#log .increments button{font-size:14px;padding:0 9px;flex:1;border-radius:14px;font-weight:550;white-space:nowrap;touch-action:manipulation}
-#log .increments button:first-child{flex:1.7}
-#log .increments button[aria-pressed=true],#log .setStrip button[aria-pressed=true]{background:#313e1d;color:#d5fa48}
-#log .setStrip{margin-top:20px}
-#log .setStrip button{flex:none}
-#log .setTools{margin-top:16px}
-#log .setTools button{background:none;color:#d5fa48;padding:0 4px;flex:auto;font-size:15px}
-#log .adjust details{margin:4px 0;text-align:center}
-#log .adjust summary{font-size:14px;color:#afb7af}
-@media(max-width:355px){#log .roller{width:166px}#log .counter label{font-size:14px}#log .increments button{font-size:13px;padding:0 6px}}
 
-#log .oneField{text-align:center}
-#log .oneField .line{display:grid;grid-template-columns:1fr 2fr 1fr;align-items:center}
-#log .oneField .pills{width:100%;max-width:128px;justify-self:center;padding:0}
-#log .oneField .pills i{height:5px}
-#log .oneField .recap{margin:clamp(32px,10svh,92px) 0 14px;color:#d5fa48;font-size:15px;font-weight:600;overflow-wrap:anywhere}
-#log .oneField h1{margin:0 auto 12px;font-size:clamp(29px,7.8vw,38px);max-width:14em;outline:none}
-#log .oneField .unitHint{font-size:14px;color:#aeb6ad;margin:0}
-#log .oneField .counter{border:0}
-#log .oneField .counter label{position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}
-#log .oneField .roller{width:100%;grid-template-columns:56px 1fr 56px}
-#log .oneField .roller button{height:56px;font-size:30px}
-#log .oneField .roller input{font-size:clamp(60px,19vw,84px);height:112px;letter-spacing:-.055em}
-#log .oneField .roller input:focus{font-size:38px;letter-spacing:-1px}
-#log .oneField .presets{display:flex;gap:8px}
-#log .oneField :is(.presets,.increments){margin:24px 0 12px}
-#log .oneField .presets button{flex:1;font-size:17px;border-radius:16px;min-height:52px}
-#log .oneField .presets button[aria-pressed=true]{background:#303b20;color:#d5fa48}
-#log .oneField .repeatEntry{background:none;color:#d5fa48;font-size:15px}
-@media(max-height:700px){#log .oneField .recap{margin-top:22px}#log .oneField .counters{margin-top:8px}#log .oneField .increments{margin-top:8px}}
+#log .simpleEntry h1{font:750 clamp(30px,8vw,40px)/1.12 system-ui;letter-spacing:-.04em;margin:clamp(32px,9svh,84px) 0 36px;overflow-wrap:anywhere}
+#log .simpleEntry label{display:flex;align-items:center;justify-content:space-between;min-height:clamp(74px,11svh,98px);border-top:1px solid #303631;font:550 18px system-ui;color:#edf1e9;cursor:text;margin:0}
+#log .simpleEntry input{width:48%;border:none;border-radius:14px;background:#202521;font:650 clamp(24px,7vw,32px) system-ui;letter-spacing:-.04em;color:#fff;padding:10px 12px;text-align:center;appearance:textfield;font-variant-numeric:tabular-nums}
+#log .simpleEntry input:focus{background:#262f20;color:#d5fa48;outline:1px solid #d5fa48}
+#log .simpleEntry input::-webkit-inner-spin-button,#log .simpleEntry input::-webkit-outer-spin-button{appearance:none}
