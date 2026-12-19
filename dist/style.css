@@ -368,3 +368,8 @@ body:not(.is-recording):has(#studio:not([hidden]) #cameraEmpty:not([hidden])){
  & #studio #enableCamera svg{top:45%}
 }
 @media(max-height:530px){body #studio #cameraEmpty #enableCamera svg{max-height:28dvh;top:36%!important}}
+
+#log .formats{min-width:0;grid-template-columns:minmax(0,1fr)}
+#log .resultGraphic{overflow-x:auto;overscroll-behavior-x:contain;min-width:0}
+#log .formats:has([data-size="Lifts"][aria-pressed=true]) .resultGraphic canvas{width:100%;max-width:none;max-height:none;height:auto}
+#log .resultGraphic canvas{margin-inline:auto}

@@ -328,12 +328,15 @@ assert.ok(shouldAsk(calibration,1,priorLog));
 
 assert.equal(calibration.rows[2].kg,'3');
 
-import {story,performance} from './dist/share.mjs';
+import {story,liftRow} from './dist/share.mjs';
 const lift=(date,kg,reps)=>({date,groups:[{name:'Dumbbell reverse lunge',area:'Legs',rows:Array(3).fill({kg,reps})}]});
 const todayLift=lift('2026-12-18',16,16);
-assert.equal(performance(todayLift.groups[0].rows),'3 sets × 16 reps × 16 kg');
-assert.equal(performance([{kg:12,reps:10},{kg:16,reps:8}]),'2 sets · best 8 reps × 16 kg');
-assert.equal(performance([{kg:0,reps:1}]),'1 set × 1 rep × bodyweight');
+assert.deepEqual(liftRow(todayLift.groups[0]),{name:'Reverse lunge',dumbbell:true,reps:'3 × 16',kg:'16'});
+const rowFor=(rows)=>liftRow({name:'Curl',rows:rows.map(([reps,kg])=>({reps,kg}))});
+assert.deepEqual(rowFor([[8,12],[10,14],[12,16]]),{name:'Curl',dumbbell:false,reps:'8 · 10 · 12',kg:'12 · 14 · 16'});
+assert.equal(rowFor([[8,12],[8,14]]).reps,'2 × 8');
+assert.equal(rowFor([[8,12],[10,12]]).kg,'12');
+assert.equal(rowFor([[10,0]]).kg,'BW');
 const weekLog=story(todayLift,[lift('2026-12-17',14,16),lift('2026-12-17',14,15),lift('2026-12-11',14,12),lift('2026-12-19',20,10)]);
 assert.equal(weekLog.attendance,'2 days in the last 7');
 assert.equal(weekLog.streak,2);
@@ -341,13 +344,26 @@ import {paint as renderShare,runs} from './dist/share.mjs';
 assert.deepEqual(runs([{kg:2,reps:8},{kg:2,reps:8},{kg:4,reps:6}]),[{weight:'2 kg',reps:8,sets:2},{weight:'4 kg',reps:6,sets:1}]);
 for(const format of ['Lifts','Muscles','Days']){
  const labels=[],fills=[],images=[];
- const ctx={fillText:t=>labels.push(t),fillRect:(...args)=>fills.push(args),drawImage:(...args)=>images.push(args),beginPath(){},arc(){},fill(){}};
+ const ctx={measureText:t=>({width:t.length*22}),fillText:t=>labels.push(t),fillRect:(...args)=>fills.push(args),drawImage:(...args)=>images.push(args),beginPath(){},arc(){},fill(){}};
  const canvas={getContext:()=>ctx};
  renderShare(canvas,todayLift,weekLog,format,null,{});
  assert.equal(fills.some(r=>r[2]===1080&&r[3]===canvas.height),false);
  assert.ok(!labels.some(t=>t.includes('PR')||t==='Legs'));
- if(format==='Lifts')assert.ok(labels.includes('SETS')&&labels.includes('16 kg'));
+ if(format==='Lifts')assert.ok(labels.includes('REPS')&&labels.includes('3 × 16')&&labels.includes('16'));
  if(format==='Days')assert.ok(labels.includes('2 days')&&labels.includes('2 days in the last 7'));
  if(format==='Muscles')assert.equal(images[0][3],880);
 }
 console.log('Passed: distinct transparent exports, attendance and variable sets.');
+for(const width of [320,375,390]){
+ const drawn=[];
+ const ctx={measureText:t=>({width:t.length*23}),fillRect(){},fillText(...args){drawn.push([this.font,...args])}};
+ const canvas={getContext:()=>ctx};
+ const groups=[todayLift.groups[0],{name:'Dumbbell shoulder press',rows:[8,10,12,14,16].map((reps,i)=>({reps,kg:12+i*2}))}];
+ renderShare(canvas,{...todayLift,groups},weekLog,'Lifts');
+ const lines=drawn.filter(([font])=>font.includes('42px'));
+ assert.equal(lines.length,6);
+ assert.equal(new Set(lines.map(v=>v[3])).size,2);
+ assert.ok(lines.every(v=>v.length===4));
+ assert.ok(canvas.width/3.25>width-40);
+ assert.ok(lines.some(v=>v[1]==='12 · 14 · 16 · 18 · 20'));
+}
