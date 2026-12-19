@@ -1,4 +1,4 @@
-import {mountCard} from './share.mjs?v=card8';
+import {mountCard} from './share.mjs?v=simple9';
 import {guides,pictures} from './guides.mjs';
 export function nextStep(groups){
  const i=groups.findIndex(g=>g.rows.some(r=>!r.done));
@@ -9,6 +9,12 @@ export function nextStep(groups){
 const library=['Bench press','Incline bench press','Dumbbell press','Chest fly','Push-up','Squat','Leg press','Leg extension','Leg curl','Calf raise','Lunge','Deadlift','Romanian deadlift','Hip thrust','Pull-up','Lat pulldown','Seated row','Bent-over row','Shoulder press','Lateral raise','Face pull','Biceps curl','Hammer curl','Triceps pushdown','Dips','Crunch','Hanging leg raise'];
 const key=s=>s.trim().toLowerCase();
 const escape=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');
+export function exerciseMatches(names,query){
+ const clean=s=>key(s).replace(/\bdb\b/g,'dumbbell').replace(/[-_]+/g,' ').replace(/\s+/g,' ');
+ const q=clean(query),tokens=q.split(' ');
+ const score=s=>s===q?0:s.startsWith(q)?1:s.includes(' '+q)?2:3;
+ return names.filter(n=>tokens.every(t=>clean(n).includes(t)||clean(n).replaceAll(' ','').includes(t))).sort((a,b)=>score(clean(a))-score(clean(b))).slice(0,q?10:5);
+}
 export function stats(groups,history=[]){
  let reps=0,volume=0,count=0;
  const best=new Map(),records=new Set();
@@ -59,7 +65,7 @@ export function logger({dbAction,updateCount,renderHistory,showHistory}){
   profile??={goal:'Fitness',gear:'Bodyweight',level:'New',minutes:20,days:3};
   profile.focus='Balanced';
   question('How long today?',[20,35,50],'minutes',profile.minutes,'close','<button data-act="setup">'+profile.gear+' · Edit</button>',
-   '<details><summary>Other ways to log</summary><div class="tabs"><button data-act="live">Freestyle</button><button data-act="later">Log past workout</button></div></details>');
+   '<button class="full" data-act="later">Log completed workout</button><details><summary>More options</summary><button data-act="live">Freestyle</button></details>');
  }
  function focusStep(){
   const focus=profile.gear==='Bodyweight'?['Chest','Back','Legs','Core','Glutes','Calves']:['Chest','Back','Legs','Arms','Shoulders'];
@@ -163,9 +169,9 @@ export function logger({dbAction,updateCount,renderHistory,showHistory}){
   </section>`;
   tick();timer=setInterval(tick,1000);panel.scrollTop=0;persist();
  }
- let lastReport;
+
  function promptFor(g,j){
-  return '<div class="calibration"><h2>How did it feel?</h2><div class="effort">'+['Easy','Right','Hard'].map((v,i)=>'<button data-act="rate" data-value="'+v+'">'+['Too easy','Just right','Too hard'][i]+'</button>').join('')+'</div></div>';
+  return '<div class="calibration"><h2>How did it feel?</h2><div class="effort">'+['Easy','Right','Hard'].map((v,i)=>'<button data-act="rate" aria-pressed="'+(g.rows[j].feel===v)+'" data-value="'+v+'" >'+['Too easy','Just right','Too hard'][i]+'</button>').join('')+'</div></div>';
  }
  function restScreen(){
   clearInterval(timer);
@@ -212,7 +218,8 @@ export function logger({dbAction,updateCount,renderHistory,showHistory}){
    <label><input aria-label="Reps" data-field="reps" required type="number" min="1" max="9999" inputmode="numeric" value="${r.reps}">reps</label></div>
    <p>${!body&&r.kg===''?'Enter total weight in kg':j===0?'Tap a number to adjust':''}</p>
    </div>
-   <div class="dock"><button id="rest" data-act="skip" hidden></button><output role="status"></output>
+   ${!next?promptFor(g,j):''}
+   <div class="dock"><button id="rest"  data-act="skip" hidden></button><output role="status"></output>
    <button class="go" data-act="done">${next?'Done':'Finish workout'}</button>
    <p>${next?'Next · '+(g.rows[j+1]?'Set '+(j+2):escape(next)):'Last set'}</p></div>
    </section>`;
@@ -223,11 +230,52 @@ export function logger({dbAction,updateCount,renderHistory,showHistory}){
   const remaining=Math.ceil((draft.until-Date.now())/1000);
   el.hidden=!(remaining>0);el.textContent='Rest '+remaining+'s · Skip';
  }
+ let options=[];
+ function searchResults(){
+  const input=find('#pick'),results=find('#results');
+  const q=input.value.trim();
+  const matches=exerciseMatches(options,q);
+  const show=!!q||!draft.groups.length||document.activeElement===input;
+  results.hidden=!show;
+  if(!show)return;
+  const custom=q&&!options.some(n=>key(n)===key(q));
+  results.innerHTML=(!q?'<small>'+ (history.length?'Recent & suggested':'Suggested')+'</small>':'')+
+    matches.map(n=>'<button data-act="pickMove" data-name="'+escape(n)+'">'+escape(n)+'</button>').join('')+
+    (custom?'<button class="custom" data-act="pickMove" data-name="'+escape(q)+'">Add “'+escape(q)+'”</button>':'');
+ }
+ function openLogEntry(){
+  clearInterval(timer);
+  options=[...new Set([...history.flatMap(s=>s.groups.map(g=>g.name)),...library,...Object.values(moves).flat()])];
+  const empty=!draft.groups.length;
+  panel.innerHTML=`<div class="line"><button data-act="home">‹ Back</button>${empty?'':'<button data-act="discard">Discard</button>'}</div>
+   <section class="quickLog"><h1>Log workout</h1>
+   ${draft.groups.map((g,i)=>`<article data-index="${i}"><h2>${escape(g.name)}</h2>
+    <div class="row"><span>Set</span><span>Total kg</span><span>Reps</span></div>
+    ${g.rows.map((r,j)=>`<div class="row" data-row="${j}"><span>${j+1}</span>
+    ${['kg','reps'].map(k=>`<input type="number" aria-label="${escape(g.name)} set ${j+1} ${k}" data-field="${k}" min="${k==='kg'?0:1}" max="9999" step="${k==='kg'?'0.01':1}" inputmode="${k==='kg'?'decimal':'numeric'}" value="${r[k]}" required>`).join('')}
+    <button aria-label="Remove set ${j+1}" data-act="remove">×</button></div>`).join('')}
+    <button data-act="more">+ Set</button>
+    <details><summary>Effort</summary><div class="effort">${['Easy','Right','Hard'].map(v=>`<button data-act="feel" data-value="${v}" aria-pressed="${v===g.feel}">${v==='Right'?'Just right':v}</button>`).join('')}</div></details></article>`).join('')}
+   <input id="pick" type="search" autocomplete="off" maxlength="60" placeholder="${empty?'Search exercises':'Add another exercise'}" aria-label="Search exercises" aria-controls="results" enterkeyhint="search">
+   <div id="results" aria-live="polite"></div>
+   ${empty?(history.length?'<button data-act="repeat">Repeat last workout</button>':''):`<details><summary>Duration (optional)</summary><label>Minutes<input type="number" min="1" max="1440" id="mins" value="${draft.minutes||''}"></label></details><button class="go" data-act="save">Save workout</button>`}
+   <output role="status"></output></section>`;
+  const input=find('#pick');
+  input.onblur=()=>{if(!input.value&&draft.groups.length)setTimeout(()=>{if(input.isConnected&&!find('#results').contains(document.activeElement)&&document.activeElement!==input)searchResults()},180)};
+  input.onfocus=()=>{searchResults();input.scrollIntoView({block:'start'})};
+  input.onkeydown=e=>{
+   if(e.key==='Enter'&&!e.isComposing&&input.value.trim()){e.preventDefault();find('#results button')?.click()}
+   if(e.key==='Escape'&&input.value){e.preventDefault();input.value='';searchResults()}
+  };
+  searchResults();
+  if(!empty)persist();else try{localStorage.removeItem(draftKey)}catch{}
+ }
  function edit(){
+  if(!draft.live)return openLogEntry();
   const names=[...new Set([...Object.values(moves).flat(),...history.flatMap(s=>s.groups.map(g=>g.name)),...library])];
   panel.innerHTML=`<div class="line"><button data-act="home">Today</button><button id="rest" data-act="skip" hidden></button><button data-act="discard">Discard</button></div>
   ${draft.plan&&nextStep(draft.groups)?`<button class="go" data-act="guide">Continue workout</button>`:""}<h1>${draft.plan||(draft.live?'Workout':'Log workout')}</h1>
-  ${draft.live?'':`<label>Duration in minutes (optional)<input type="number" min="1" max="1440" id="mins" value="${draft.minutes||''}"></label>`}
+
   <p>Total kg per rep · 0 for bodyweight. Edit any target before checking it.</p>
   ${!draft.groups.length&&history.length?'<button data-act="repeat">Repeat last workout</button>':''}
   ${draft.groups.map((g,i)=>`<article data-index="${i}"><h2>${escape(g.name)}</h2>${g.hint?`<p>${g.hint}</p>`:""}
@@ -243,6 +291,7 @@ export function logger({dbAction,updateCount,renderHistory,showHistory}){
  }
  panel.onclose=()=>clearInterval(timer);
  panel.oninput=({target:t})=>{
+  if(t.id==='pick'&&!draft.live)return searchResults();
   if(t.id==='mins')draft.minutes=t.value;
   else if(t.dataset.field)draft.groups[t.closest('[data-index]').dataset.index].rows[t.closest('[data-row]').dataset.row][t.dataset.field]=t.value;
   else return;
@@ -252,6 +301,20 @@ export function logger({dbAction,updateCount,renderHistory,showHistory}){
   const pick=t.closest('[data-choice]');
   if(pick)return choose(Number(pick.dataset.choice));
   const act=t.dataset.act;if(!act||working)return;
+  if(act==='pickMove'){
+   const name=t.dataset.name;
+   let idx=draft.groups.findIndex(g=>key(g.name)===key(name));
+   if(idx<0){
+    add(name);idx=draft.groups.length-1;
+    if(moves.Bodyweight.some(n=>key(n)===key(name))||['pull-up','hanging leg raise','dips'].includes(key(name)))
+     for(const row of draft.groups[idx].rows)if(row.kg==='')row.kg='0';
+   }
+   openLogEntry();
+   const entry=find('article[data-index="'+idx+'"]');
+   entry.scrollIntoView({block:'center'});
+   const field=entry.querySelector('input[value=""]')||entry.querySelector('input');
+   field.focus();field.select();return;
+  }
   if(act==='plans')return today();if(act==='refocus')return focusStep();if(act==='daily')return daily();
   if(act==='minutes'){profile.minutes=Number(t.dataset.value);return focusStep()}
   if(act==='focus'){profile.focus=t.dataset.value;return today()}
@@ -290,13 +353,11 @@ export function logger({dbAction,updateCount,renderHistory,showHistory}){
     const {i,j}=draft.breakInfo;
     rate(draft.groups[i],j,t.dataset.value);persist();return restScreen();
    }
-   if(lastReport){
-    const g=lastReport.groups.at(-1);
-    rate(g,g.rows.length-1,t.dataset.value);
-    working=true;
-    try{await dbAction('readwrite',s=>s.put(lastReport));find('.calibration')?.remove()}
-    catch{find('output').textContent='Workout saved. Could not save feedback.'}
-    finally{working=false}
+   const step=nextStep(draft.groups);
+   if(step&&!step.next){
+    rate(step.g,step.j,t.dataset.value);
+    for(const b of t.parentElement.querySelectorAll('button'))b.setAttribute('aria-pressed',b===t);
+    persist();
    }
    return;
   }
@@ -316,7 +377,7 @@ export function logger({dbAction,updateCount,renderHistory,showHistory}){
 if(act==='resume')return draft.plan?guide():edit();
   if(act==='planned'){localStorage.setItem(profileKey,JSON.stringify(profile));draft={id:crypto.randomUUID(),start:Date.now(),live:true,plan:mission.title,groups:mission.groups};panel.scrollTop=0;guide();return}
   if(act==='close'){panel.close();return}
-  if(act==='live'||act==='later'){draft={id:crypto.randomUUID(),start:Date.now(),live:act==='live',groups:[]};edit();return}
+  if(act==='live'||act==='later'){panel.scrollTop=0;draft={id:crypto.randomUUID(),start:Date.now(),live:act==='live',groups:[]};edit();if(act==='later')find('#pick')?.focus();return}
   if(act==='share')return shareImage(card);
   if(act==='discard'){if(confirm('Discard this workout?')){localStorage.removeItem(draftKey);draft=null;daily()}return}
   const i=t.closest('article')?.dataset.index,j=t.closest('.row')?.dataset.row,g=draft?.groups[i],r=g?.rows[j];
@@ -343,7 +404,7 @@ if(act==='resume')return draft.plan?guide():edit();
    t.setAttribute('aria-pressed',r.done);t.closest('.row').classList.toggle('done',r.done);persist();tick();return;
   }
   if(act==='save'){
-   if(find('#pick').value.trim()){find('output').textContent='Tap Add or clear the exercise field.';return}
+   if(find('#pick').value.trim()){if(!draft.live){find('#pick').focus();find('output').textContent='Choose a match or clear the search.';return}find('output').textContent='Tap Add or clear the exercise field.';return}
    for(const input of panel.querySelectorAll('input'))if((!draft.live||input.closest('.done'))&&!input.reportValidity())return;
    const groups=draft.groups.map(g=>({...g,rows:g.rows.filter(r=>!draft.live||r.done)})).filter(g=>g.rows.length);
    if(!groups.length){find('output').textContent=draft.live?'Confirm a set with ✓ first.':'Add an exercise first.';return}
@@ -351,14 +412,21 @@ if(act==='resume')return draft.plan?guide():edit();
    await saveGroups(groups);
    return;
   }
-  edit();if(['add','more'].includes(act))find('#pick').scrollIntoView({block:'center'});
+  edit();
+  if(!draft.live){
+   if(act==='more'){
+    const field=find('article[data-index="'+i+'"] [data-row="'+(g.rows.length-1)+'"] input');
+    field.focus();field.select();
+   }
+   return;
+  }
+  if(['add','more'].includes(act))find('#pick').scrollIntoView({block:'center'});
  };
 
  function report(s){
-  lastReport=s;
-  const finalGroup=s.groups.at(-1),finalRow=finalGroup?.rows.at(-1);
+
   clearInterval(timer);card=null;
-  panel.innerHTML='<button data-act="close">Done</button>'+(s.guidedComplete?'<h1>Workout complete</h1>':'')+(finalRow?.calibration&&!finalRow.feel?promptFor(finalGroup,finalGroup.rows.length-1):'')+'<section class="formats"><section class="resultGraphic"><canvas aria-label="Workout summary"></canvas></section><button class="go" data-act="share" disabled>Share workout</button><div class="exportActions"><button data-download disabled>Download PNG</button><label class="clearBg"><input type="checkbox" data-clear>Transparent</label></div></section><output></output><details><summary>Set breakdown</summary>'+s.groups.map(g=>'<h2>'+escape(g.name)+'</h2><p>'+g.rows.map(r=>r.kg+' kg × '+r.reps).join(' · ')+'</p>').join('')+'</details>';
+  panel.innerHTML='<button data-act="close">Done</button>'+(s.guidedComplete?'<h1>Workout complete</h1>':'')+'<section class="formats"><section class="resultGraphic"><canvas aria-label="Workout summary"></canvas></section><button class="go" data-act="share" disabled>Share workout</button><div class="exportActions"><button data-download disabled>Download PNG</button></div><div class="shareSwitches"><label><input type="checkbox" data-map checked>Diagram</label><label><input type="checkbox" data-clear>Transparent</label></div></section><output></output><details><summary>Set breakdown</summary>'+s.groups.map(g=>'<h2>'+escape(g.name)+'</h2><p>'+g.rows.map(r=>r.kg+' kg × '+r.reps).join(' · ')+'</p>').join('')+'</details>';
   panel.scrollTop=0;
   mountCard(panel,s,blob=>{card=blob});
 

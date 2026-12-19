@@ -341,13 +341,13 @@ import {paint as renderShare,runs} from './dist/share.mjs';
 assert.deepEqual(runs([{kg:2,reps:8},{kg:2,reps:8},{kg:4,reps:6}]),[{weight:'2 kg',reps:8,sets:2},{weight:'4 kg',reps:6,sets:1}]);
 assert.deepEqual([...muscleTargets(todayLift.groups)],['Legs']);
 assert.deepEqual([...muscleTargets([{name:'Bench press'}])],['Chest']);
-for(const clear of [true,false]){
+for(const withMap of [true,false])for(const clear of [true,false]){
  const labels=[],images=[],backs=[];
  const ctx={measureText:t=>({width:t.length*22}),fillText:t=>labels.push(t),fillRect(){},drawImage:(...args)=>images.push(args),beginPath(){},roundRect:(...args)=>backs.push(args),fill(){},stroke(){},createLinearGradient:()=>({addColorStop(){}})};
  const canvas={getContext:()=>ctx};
- renderShare(canvas,todayLift,{},clear);
+ renderShare(canvas,todayLift,withMap?{}:null,clear);
  assert.equal(backs.length,clear?0:1);
- assert.equal(images.length,1);
+ assert.equal(images.length,Number(withMap));
  assert.ok(labels.includes('REPS')&&labels.includes('SETS')&&labels.includes('3')&&labels.includes('16'));
  assert.ok(!labels.some(t=>t.includes('PR')||t==='Legs'));
 }
@@ -364,4 +364,39 @@ for(const width of [320,375,390]){
  assert.ok(lines.every(v=>v.length===4));
  assert.ok(canvas.width/3.25>width-40);
  assert.ok(lines.some(v=>v[1]==='12 · 14 · 16 · 18 · 20'));
+}
+
+import {exerciseMatches} from './dist/logger.mjs';
+const catalogue=['Bench press','Dumbbell shoulder press','Dumbbell row','Push-up','Incline bench press'];
+assert.deepEqual(exerciseMatches(catalogue,'db pr'),['Dumbbell shoulder press']);
+assert.deepEqual(exerciseMatches(catalogue,'PUSHUP'),['Push-up']);
+assert.deepEqual(exerciseMatches(catalogue,'BENCH'),['Bench press','Incline bench press']);
+assert.deepEqual(exerciseMatches(catalogue,'unlisted exercise'),[]);
+assert.equal(exerciseMatches(catalogue,'').length,5);
+console.log('Passed: live search, word matching, aliases and custom exercise fallback.');
+{
+ const env={document:globalThis.document,localStorage:globalThis.localStorage};
+ let stored;
+ const input={value:'',focus(){},select(){},scrollIntoView(){}},results={};
+ const entry={scrollIntoView(){},querySelector:()=>input};
+ const dialog={showModal(){this.open=true},querySelector:q=>q==='#pick'?input:q==='#results'?results:q.startsWith('article')?entry:null};
+ try{
+  globalThis.document={createElement:()=>dialog,body:{append(){}}};
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:()=>null,removeItem(){stored=null},setItem(k,v){stored=JSON.parse(v)}}});
+  const open=launchLogger({dbAction:async()=>[]});
+  const tap=(act,name)=>dialog.onclick({target:{closest:()=>null,dataset:{act,name}}});
+  await open();await tap('later');
+  assert.ok(dialog.innerHTML.includes('Search exercises'));
+  input.id='pick';input.value='bench';dialog.oninput({target:input});
+  assert.ok(results.innerHTML.includes('Bench press')&&!results.innerHTML.includes('Squat'));
+  input.value='My custom lift';dialog.oninput({target:input});
+  assert.ok(results.innerHTML.includes('Add “My custom lift”'));
+  input.value='';await tap('pickMove','Push-up');
+  assert.equal(stored.groups[0].rows[0].kg,'0');
+  await tap('pickMove','Push-up');
+  assert.equal(stored.groups.length,1);
+  await dialog.onclick({target:{closest:q=>q==='article'?{dataset:{index:0}}:q==='.row'?{dataset:{row:0}}:null,dataset:{act:'remove'}}});
+  assert.equal(stored,null);
+  dialog.onclose();
+ }finally{globalThis.document=env.document;Object.defineProperty(globalThis,'localStorage',{configurable:true,value:env.localStorage})}
 }

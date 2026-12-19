@@ -91,6 +91,8 @@ export function muscleTargets(groups){
 export function mountCard(panel,s,ready){
  const canvas=panel.querySelector('canvas'),parts=muscleTargets(s.groups);
  const share=panel.querySelector('[data-act=share]'),download=panel.querySelector('[data-download]'),toggle=panel.querySelector('[data-clear]');
+ const diagram=panel.querySelector('[data-map]');
+ diagram.disabled=true;diagram.checked=!!parts.size;
  let map,current,revision=0;
  canvas.setAttribute('aria-label',[...parts,...s.groups.map(g=>g.name+' '+plural(g.rows.length,'set')+' '+g.rows.map(r=>r.reps+' reps '+load(r)).join(', '))].join('. '));
  download.onclick=()=>{
@@ -103,7 +105,7 @@ export function mountCard(panel,s,ready){
  function draw(){
   const id=++revision;
   current=null;ready(null);share.disabled=download.disabled=true;
-  paint(canvas,s,map,toggle.checked);
+  paint(canvas,s,diagram.checked?map:null,toggle.checked);
   canvas.style.width=canvas.width/3.25+'px';
   canvas.toBlob(blob=>{
    if(id!==revision||!canvas.isConnected)return;
@@ -111,11 +113,11 @@ export function mountCard(panel,s,ready){
    if(!blob)panel.querySelector('output').textContent='Image unavailable.';
   });
  }
- toggle.onchange=draw;
+ diagram.onchange=toggle.onchange=draw;
  if(!parts.size)return draw();
  const img=new Image();
  toggle.disabled=true;
- img.onload=()=>{if(canvas.isConnected){map=img;toggle.disabled=false;draw()}};
- img.onerror=()=>{if(canvas.isConnected){toggle.disabled=false;draw();panel.querySelector('output').textContent='Muscle diagram unavailable.'}};
+ img.onload=()=>{if(canvas.isConnected){map=img;diagram.disabled=false;toggle.disabled=false;draw()}};
+ img.onerror=()=>{if(canvas.isConnected){diagram.checked=false;toggle.disabled=false;draw();panel.querySelector('output').textContent='Muscle diagram unavailable.'}};
  img.src='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="970" height="970" viewBox="0 0 194 194">'+figure(false,parts)+figure(true,parts)+'</svg>');
 }
