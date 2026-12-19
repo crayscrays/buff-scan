@@ -452,3 +452,23 @@ body:not(.is-recording):has(#studio:not([hidden]) #cameraEmpty:not([hidden])){
 #log .adjust details{margin:4px 0;text-align:center}
 #log .adjust summary{font-size:14px;color:#afb7af}
 @media(max-width:355px){#log .roller{width:166px}#log .counter label{font-size:14px}#log .increments button{font-size:13px;padding:0 6px}}
+
+#log .oneField{text-align:center}
+#log .oneField .line{display:grid;grid-template-columns:1fr 2fr 1fr;align-items:center}
+#log .oneField .pills{width:100%;max-width:128px;justify-self:center;padding:0}
+#log .oneField .pills i{height:5px}
+#log .oneField .recap{margin:clamp(32px,10svh,92px) 0 14px;color:#d5fa48;font-size:15px;font-weight:600;overflow-wrap:anywhere}
+#log .oneField h1{margin:0 auto 12px;font-size:clamp(29px,7.8vw,38px);max-width:14em;outline:none}
+#log .oneField .unitHint{font-size:14px;color:#aeb6ad;margin:0}
+#log .oneField .counter{border:0}
+#log .oneField .counter label{position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}
+#log .oneField .roller{width:100%;grid-template-columns:56px 1fr 56px}
+#log .oneField .roller button{height:56px;font-size:30px}
+#log .oneField .roller input{font-size:clamp(60px,19vw,84px);height:112px;letter-spacing:-.055em}
+#log .oneField .roller input:focus{font-size:38px;letter-spacing:-1px}
+#log .oneField .presets{display:flex;gap:8px}
+#log .oneField :is(.presets,.increments){margin:24px 0 12px}
+#log .oneField .presets button{flex:1;font-size:17px;border-radius:16px;min-height:52px}
+#log .oneField .presets button[aria-pressed=true]{background:#303b20;color:#d5fa48}
+#log .oneField .repeatEntry{background:none;color:#d5fa48;font-size:15px}
+@media(max-height:700px){#log .oneField .recap{margin-top:22px}#log .oneField .counters{margin-top:8px}#log .oneField .increments{margin-top:8px}}
