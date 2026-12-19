@@ -1,4 +1,4 @@
-import {mountCard} from './share.mjs?v=rows6';
+import {mountCard} from './share.mjs?v=sets7';
 import {guides,pictures} from './guides.mjs';
 export function nextStep(groups){
  const i=groups.findIndex(g=>g.rows.some(r=>!r.done));

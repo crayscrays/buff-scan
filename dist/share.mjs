@@ -7,8 +7,8 @@ export function liftRow(g){
  const name=g.name.replace(/\bdumbbells?\b/i,'').trim().replace(/^./,v=>v.toUpperCase())||g.name;
  const reps=g.rows.map(r=>+r.reps),kg=g.rows.map(r=>r.kg===''?'–':+r.kg||'BW');
  const same=a=>a.every(v=>v===a[0]);
- return {name,dumbbell,
-  reps:same(reps)?(reps.length>1?reps.length+' × ':'')+reps[0]:reps.join(' · '),
+ return {name,dumbbell,sets:g.rows.length,
+  reps:same(reps)?String(reps[0]):reps.join(' · '),
   kg:same(kg)?String(kg[0]):kg.join(' · ')};
 }
 function liftLayout(c,groups){
@@ -18,8 +18,11 @@ function liftLayout(c,groups){
  const names=Math.max(230,...items.map(r=>width(r.name)+(r.dumbbell?72:0)));
  const reps=Math.max(130,...items.map(r=>width(r.reps)));
  const kg=Math.max(100,...items.map(r=>width(r.kg)));
- const W=Math.max(1080,108+names+reps+kg+100);
- return {items,W,repsEnd:W-54-kg-50-Math.floor((W-208-names-reps-kg)*.22)};
+ const sets=Math.max(100,...items.map(r=>width(String(r.sets))));
+ const minimum=108+names+sets+reps+kg+3*36;
+ const W=Math.max(1080,minimum),gap=36+Math.floor((W-minimum)/3);
+ const repsEnd=W-54-kg-gap;
+ return {items,W,repsEnd,setsEnd:repsEnd-reps-gap};
 }
 function day(date){
  const d=new Date(date);
@@ -73,6 +76,7 @@ export function paint(canvas,s,data,format,photo,map){
  }else if(table){
   const end=W-54;
   text('EXERCISE',54,185,32,muted);
+  text('SETS',layout.setsEnd,185,32,muted,130,'right');
   text('REPS',layout.repsEnd,185,32,muted,160,'right');
   text('KG',end,185,32,muted,130,'right');
   let y=214;
@@ -84,6 +88,7 @@ export function paint(canvas,s,data,format,photo,map){
     for(const x of [65,91])rect(x,y+36,8,41,lime);
    }
    text(r.name,r.dumbbell?126:54,y+71,42,white);
+   text(r.sets,layout.setsEnd,y+71,42,white,undefined,'right');
    text(r.reps,layout.repsEnd,y+71,42,white,undefined,'right');
    text(r.kg,end,y+71,42,lime,undefined,'right');
    y+=112;
@@ -127,7 +132,7 @@ export function mountCard(panel,s,history,ready){
   const id=++revision;
   ready(null);share.disabled=download.disabled=true;
   ui.querySelectorAll('[data-size]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.size===format));
-  canvas.setAttribute('aria-label',format==='Muscles'?data.targets.join(', '):format==='Days'?data.attendance+', '+plural(data.streak,'day')+' in a row':s.groups.map(g=>g.name+' '+g.rows.map(r=>r.reps+' reps '+load(r)).join(', ')).join('. '));
+  canvas.setAttribute('aria-label',format==='Muscles'?data.targets.join(', '):format==='Days'?data.attendance+', '+plural(data.streak,'day')+' in a row':s.groups.map(g=>g.name+' '+plural(g.rows.length,'set')+' '+g.rows.map(r=>r.reps+' reps '+load(r)).join(', ')).join('. '));
   paint(canvas,s,data,format,photo,map);
   canvas.style.width=format==='Lifts'?canvas.width/3.25+'px':'';
   canvas.parentElement.scrollLeft=0;

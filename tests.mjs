@@ -331,10 +331,10 @@ assert.equal(calibration.rows[2].kg,'3');
 import {story,liftRow} from './dist/share.mjs';
 const lift=(date,kg,reps)=>({date,groups:[{name:'Dumbbell reverse lunge',area:'Legs',rows:Array(3).fill({kg,reps})}]});
 const todayLift=lift('2026-12-18',16,16);
-assert.deepEqual(liftRow(todayLift.groups[0]),{name:'Reverse lunge',dumbbell:true,reps:'3 × 16',kg:'16'});
+assert.deepEqual(liftRow(todayLift.groups[0]),{name:'Reverse lunge',dumbbell:true,sets:3,reps:'16',kg:'16'});
 const rowFor=(rows)=>liftRow({name:'Curl',rows:rows.map(([reps,kg])=>({reps,kg}))});
-assert.deepEqual(rowFor([[8,12],[10,14],[12,16]]),{name:'Curl',dumbbell:false,reps:'8 · 10 · 12',kg:'12 · 14 · 16'});
-assert.equal(rowFor([[8,12],[8,14]]).reps,'2 × 8');
+assert.deepEqual(rowFor([[8,12],[10,14],[12,16]]),{name:'Curl',dumbbell:false,sets:3,reps:'8 · 10 · 12',kg:'12 · 14 · 16'});
+assert.deepEqual(rowFor([[11,11],[11,12]]),{name:'Curl',dumbbell:false,sets:2,reps:'11',kg:'11 · 12'});
 assert.equal(rowFor([[8,12],[10,12]]).kg,'12');
 assert.equal(rowFor([[10,0]]).kg,'BW');
 const weekLog=story(todayLift,[lift('2026-12-17',14,16),lift('2026-12-17',14,15),lift('2026-12-11',14,12),lift('2026-12-19',20,10)]);
@@ -349,7 +349,7 @@ for(const format of ['Lifts','Muscles','Days']){
  renderShare(canvas,todayLift,weekLog,format,null,{});
  assert.equal(fills.some(r=>r[2]===1080&&r[3]===canvas.height),false);
  assert.ok(!labels.some(t=>t.includes('PR')||t==='Legs'));
- if(format==='Lifts')assert.ok(labels.includes('REPS')&&labels.includes('3 × 16')&&labels.includes('16'));
+ if(format==='Lifts')assert.ok(labels.includes('REPS')&&labels.includes('SETS')&&labels.includes('3')&&labels.includes('16'));
  if(format==='Days')assert.ok(labels.includes('2 days')&&labels.includes('2 days in the last 7'));
  if(format==='Muscles')assert.equal(images[0][3],880);
 }
@@ -361,7 +361,7 @@ for(const width of [320,375,390]){
  const groups=[todayLift.groups[0],{name:'Dumbbell shoulder press',rows:[8,10,12,14,16].map((reps,i)=>({reps,kg:12+i*2}))}];
  renderShare(canvas,{...todayLift,groups},weekLog,'Lifts');
  const lines=drawn.filter(([font])=>font.includes('42px'));
- assert.equal(lines.length,6);
+ assert.equal(lines.length,8);
  assert.equal(new Set(lines.map(v=>v[3])).size,2);
  assert.ok(lines.every(v=>v.length===4));
  assert.ok(canvas.width/3.25>width-40);
