@@ -1,4 +1,4 @@
-import {mountCard} from './share.mjs?v=quick14';
+import {mountCard} from './share.mjs?v=setrows15';
 import {guides,pictures} from './guides.mjs';
 export function nextStep(groups){
  const i=groups.findIndex(g=>g.rows.some(r=>!r.done));
@@ -272,17 +272,28 @@ export function logger({dbAction,updateCount,renderHistory,showHistory}){
  function startMove(name,index){
   editingIndex=index;
   const previous=draft.groups[index]||history.flatMap(s=>s.groups).find(g=>key(g.name)===key(name));
-  pendingMove={name,feel:draft.groups[index]?.feel,rows:previous?.rows.map(r=>({kg:String(r.kg||0),reps:String(r.reps||10),done:false}))||Array.from({length:3},()=>({kg:'0',reps:'10',done:false}))};
-  const rows=pendingMove.rows;
+  const prior=previous?.rows||[];
+  const count=index>=0?prior.length:3;
+  const rows=Array.from({length:count},(_,i)=>{
+   const r=prior[i]||prior.at(-1);
+   return {kg:String(r?.kg||0),reps:String(r?.reps||10),done:false};
+  });
+  pendingMove={name,feel:draft.groups[index]?.feel,rows};
+  showMove();
+ }
+ function showMove(){
+  const {name,rows}=pendingMove,index=editingIndex;
   panel.innerHTML=`<section class="quickLog simpleEntry">
    <div class="line"><button class="navBack" data-act="${index>=0?'overview':'anotherMove'}" aria-label="Go back"></button>
    ${index>=0?'<button data-act="deleteMove">Remove</button>':''}</div>
    <h1>${escape(name)}</h1>
-   ${['sets','reps','kg'].map((k,i)=>{
-    const same=i===0||rows.every(r=>+r[k]===+rows[0][k]);
-    return `<label><span>${['Sets','Reps','Weight (kg)'][i]}</span>
-     <input data-entry="${k}" type="number" min="${i===2?0:1}" max="${i===0?Math.max(100,rows.length):9999}" step="${i===2?'0.01':1}" inputmode="${i===2?'decimal':'numeric'}" enterkeyhint="${i===2?'done':'next'}" ${same?'required':'placeholder="Varies"'} value="${i===0?rows.length:same?rows[0][k]:''}"></label>`;
-   }).join('')}
+   <div class="setGrid setHead"><span>Set</span><span>Reps</span><span>Weight (kg)</span></div>
+   ${rows.map((r,i)=>`<div class="setGrid">
+    <strong>${i+1}</strong>
+    ${['reps','kg'].map(k=>`<input aria-label="Set ${i+1} ${k==='kg'?'weight in kg':'reps'}" data-entry="${k}" type="number" min="${k==='kg'?0:1}" max="9999" step="${k==='kg'?'0.01':1}" inputmode="${k==='kg'?'decimal':'numeric'}" enterkeyhint="${k==='kg'&&i===rows.length-1?'done':'next'}" required value="${escape(r[k])}">`).join('')}
+    <button data-act="lessRow" data-index="${i}" aria-label="Remove set ${i+1}" ${rows.length===1?'disabled':''}>×</button>
+   </div>`).join('')}
+   <button data-act="extraRow">+ Set</button>
    <button class="go" data-act="saveMove">Save exercise</button><output></output>
   </section>`;
   panel.scrollTop=0;
@@ -334,15 +345,19 @@ export function logger({dbAction,updateCount,renderHistory,showHistory}){
   if(act==='deleteMove'){
    draft.groups.splice(editingIndex,1);return openLogEntry();
   }
-  if(act==='saveMove'){
+  if(['extraRow','lessRow','saveMove'].includes(act)){
    const inputs=[...panel.querySelectorAll('[data-entry]')];
+   const rows=pendingMove.rows;
+   rows.forEach((r,i)=>{r.reps=inputs[2*i].value;r.kg=inputs[2*i+1].value});
+   if(act!=='saveMove'){
+    const scroll=panel.scrollTop;
+    if(act==='extraRow')rows.push({...rows.at(-1)});
+    else if(rows.length>1)rows.splice(Number(t.dataset.index),1);
+    showMove();panel.scrollTop=scroll;
+    if(act==='extraRow')panel.querySelectorAll('[data-entry]')[2*(rows.length-1)].focus?.();
+    return;
+   }
    for(const field of inputs)if(!field.reportValidity())return;
-   const [sets,reps,kg]=inputs.map(f=>f.value);
-   const old=pendingMove.rows;
-   pendingMove.rows=Array.from({length:Number(sets)},(_,i)=>{
-    const prior=old[i]||old.at(-1);
-    return {reps:reps||prior.reps,kg:kg||prior.kg,done:false};
-   });
    if(editingIndex<0)draft.groups.push(pendingMove);else draft.groups[editingIndex]=pendingMove;
    pendingMove=null;return openLogEntry();
   }

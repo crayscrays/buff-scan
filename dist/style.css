@@ -431,7 +431,12 @@ body:not(.is-recording):has(#studio:not([hidden]) #cameraEmpty:not([hidden])){
 #log .logged>*{pointer-events:none}
 
 #log .simpleEntry h1{font:750 clamp(30px,8vw,40px)/1.12 system-ui;letter-spacing:-.04em;margin:clamp(32px,9svh,84px) 0 36px;overflow-wrap:anywhere}
-#log .simpleEntry label{display:flex;align-items:center;justify-content:space-between;min-height:clamp(74px,11svh,98px);border-top:1px solid #303631;font:550 18px system-ui;color:#edf1e9;cursor:text;margin:0}
-#log .simpleEntry input{width:48%;border:none;border-radius:14px;background:#202521;font:650 clamp(24px,7vw,32px) system-ui;letter-spacing:-.04em;color:#fff;padding:10px 12px;text-align:center;appearance:textfield;font-variant-numeric:tabular-nums}
+#log .simpleEntry .setGrid{display:grid;grid-template-columns:40px repeat(2,minmax(0,1fr)) 38px;align-items:center;text-align:center;gap:8px;margin:10px 0}
+#log .simpleEntry .setHead{color:#b6beb5;font-size:14px;font-weight:500}
+#log .simpleEntry .setGrid strong{font-size:18px}
+#log .simpleEntry .setGrid button{color:#a8afa6;background:none;font-size:22px;padding:0}
+#log .simpleEntry .setGrid button:disabled{visibility:hidden}
+#log .simpleEntry [data-act=extraRow]{background:none;width:100%;color:#d5fa48;font-size:16px}
+#log .simpleEntry input{width:100%;border:none;border-radius:14px;background:#202521;font:650 clamp(19px,5.6vw,24px) system-ui;letter-spacing:-.04em;color:#fff;padding:10px 12px;text-align:center;appearance:textfield;font-variant-numeric:tabular-nums}
 #log .simpleEntry input:focus{background:#262f20;color:#d5fa48;outline:1px solid #d5fa48}
 #log .simpleEntry input::-webkit-inner-spin-button,#log .simpleEntry input::-webkit-outer-spin-button{appearance:none}
