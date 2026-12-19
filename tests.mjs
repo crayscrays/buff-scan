@@ -387,7 +387,7 @@ console.log('Passed: live search, word matching, aliases and custom exercise fal
  let stored;
  const input={value:'',focus(){},select(){},scrollIntoView(){}},results={};
  const entry={scrollIntoView(){},querySelector:()=>input};
- const dialog={showModal(){this.open=true},querySelector:q=>q==='#pick'?input:q==='#results'?results:q.startsWith('article')?entry:null};
+ const dialog={querySelectorAll:()=>[],showModal(){this.open=true},querySelector:q=>q==='#pick'?input:q==='#results'?results:q.startsWith('article')?entry:null};
  try{
   globalThis.document={createElement:()=>dialog,body:{append(){}}};
   Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:()=>null,removeItem(){stored=null},setItem(k,v){stored=JSON.parse(v)}}});
@@ -399,11 +399,31 @@ console.log('Passed: live search, word matching, aliases and custom exercise fal
   assert.ok(results.innerHTML.includes('Bench press')&&!results.innerHTML.includes('Squat'));
   input.value='My custom lift';dialog.oninput({target:input});
   assert.ok(results.innerHTML.includes('Add “My custom lift”'));
-  input.value='';await tap('pickMove','Push-up');
+  const dialInput={min:'0',max:'9999',value:'0',validity:{valid:true},reportValidity:()=>true};
+  const dial={dataset:{dial:'kg'},firstElementChild:{},lastElementChild:{},querySelector:()=>dialInput,setPointerCapture(){}};
+  dialog.querySelectorAll=q=>q==='.roller'?[dial]:[];
+  input.value='';await tap('pickMove','Dumbbell crunch');
+  dial.onpointerdown({button:0,clientY:320});
+  dial.onpointermove({clientY:80});
+  await tap('appendSet');
+  dialInput.value='7.5';dialInput.oninput();
+  await tap('saveMove');
+  assert.deepEqual(stored.groups[0].rows.map(r=>r.kg),['5','5','5','7.5']);
+  await tap('pickMove','Dumbbell crunch');await tap('deleteMove');
+  dialog.querySelectorAll=()=>[];
+  await tap('pickMove','Push-up');
+  assert.ok(dialog.innerHTML.includes('Save exercise'));
+  assert.ok(dialog.innerHTML.includes('value="3"'));
+  await tap('saveMove');
+  assert.equal(stored.groups[0].rows.length,3);
   assert.equal(stored.groups[0].rows[0].kg,'0');
   await tap('pickMove','Push-up');
+  await tap('appendSet');
+  await tap('saveMove');
   assert.equal(stored.groups.length,1);
-  await dialog.onclick({target:{closest:q=>q==='article'?{dataset:{index:0}}:q==='.row'?{dataset:{row:0}}:null,dataset:{act:'remove'}}});
+  assert.equal(stored.groups[0].rows.length,4);
+  await tap('pickMove','Push-up');
+  await tap('deleteMove');
   assert.equal(stored,null);
   dialog.onclose();
  }finally{globalThis.document=env.document;Object.defineProperty(globalThis,'localStorage',{configurable:true,value:env.localStorage})}

@@ -1,4 +1,4 @@
-import {mountCard} from './share.mjs?v=vertical10';
+import {mountCard} from './share.mjs?v=wheels11';
 import {guides,pictures} from './guides.mjs';
 export function nextStep(groups){
  const i=groups.findIndex(g=>g.rows.some(r=>!r.done));
@@ -6,7 +6,7 @@ export function nextStep(groups){
  const g=groups[i],j=g.rows.findIndex(r=>!r.done);
  return {i,j,g,r:g.rows[j],next:g.rows[j+1]?g.name:groups.slice(i+1).find(x=>x.rows.some(r=>!r.done))?.name};
 }
-const library=['Bench press','Incline bench press','Dumbbell press','Chest fly','Push-up','Squat','Leg press','Leg extension','Leg curl','Calf raise','Lunge','Deadlift','Romanian deadlift','Hip thrust','Pull-up','Lat pulldown','Seated row','Bent-over row','Shoulder press','Lateral raise','Face pull','Biceps curl','Hammer curl','Triceps pushdown','Dips','Crunch','Hanging leg raise'];
+const library=['Dumbbell crunch','Bench press','Incline bench press','Dumbbell press','Chest fly','Push-up','Squat','Leg press','Leg extension','Leg curl','Calf raise','Lunge','Deadlift','Romanian deadlift','Hip thrust','Pull-up','Lat pulldown','Seated row','Bent-over row','Shoulder press','Lateral raise','Face pull','Biceps curl','Hammer curl','Triceps pushdown','Dips','Crunch','Hanging leg raise'];
 const key=s=>s.trim().toLowerCase();
 const escape=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');
 export function exerciseMatches(names,query){
@@ -236,40 +236,99 @@ export function logger({dbAction,updateCount,renderHistory,showHistory}){
   const input=find('#pick'),results=find('#results');
   const q=input.value.trim();
   const matches=exerciseMatches(options,q);
-  const show=!!q||!draft.groups.length||document.activeElement===input;
-  results.hidden=!show;
-  if(!show)return;
   const custom=q&&!options.some(n=>key(n)===key(q));
   results.innerHTML=(!q?'<small>'+ (history.length?'Recent & suggested':'Suggested')+'</small>':'')+
     matches.map(n=>'<button data-act="pickMove" data-name="'+escape(n)+'">'+escape(n)+'</button>').join('')+
     (custom?'<button class="custom" data-act="pickMove" data-name="'+escape(q)+'">Add “'+escape(q)+'”</button>':'');
  }
- function openLogEntry(){
-  clearInterval(timer);
-  options=[...new Set([...history.flatMap(s=>s.groups.map(g=>g.name)),...library,...Object.values(moves).flat()])];
+ let pendingMove,editingIndex,individual;
+ function openLogEntry(search=false){
+  clearInterval(timer);panel.scrollTop=0;
   const empty=!draft.groups.length;
-  panel.innerHTML=`<div class="line"><button data-act="${empty?'exitLog':'home'}" class="navBack"  aria-label="Go back"></button>${empty?'':'<button data-act="discard">Discard</button>'}</div>
-   <section class="quickLog"><h1>Log workout</h1>
-   ${draft.groups.map((g,i)=>`<article data-index="${i}"><h2>${escape(g.name)}</h2>
-    <div class="row"><span>Set</span><span>Total kg</span><span>Reps</span></div>
-    ${g.rows.map((r,j)=>`<div class="row" data-row="${j}"><span>${j+1}</span>
-    ${['kg','reps'].map(k=>`<input type="number" aria-label="${escape(g.name)} set ${j+1} ${k}" data-field="${k}" min="${k==='kg'?0:1}" max="9999" step="${k==='kg'?'0.01':1}" inputmode="${k==='kg'?'decimal':'numeric'}" value="${r[k]}" required>`).join('')}
-    <button aria-label="Remove set ${j+1}" data-act="remove">×</button></div>`).join('')}
-    <button data-act="more">+ Set</button>
-    <details><summary>Effort</summary><div class="effort">${['Easy','Right','Hard'].map(v=>`<button data-act="feel" data-value="${v}" aria-pressed="${v===g.feel}">${v==='Right'?'Just right':v}</button>`).join('')}</div></details></article>`).join('')}
-   <input id="pick" type="search" autocomplete="off" maxlength="60" placeholder="${empty?'Search exercises':'Add another exercise'}" aria-label="Search exercises" aria-controls="results" enterkeyhint="search">
+  if(!empty&&!search){
+   panel.innerHTML=`<div class="line"><button data-act="home" class="navBack" aria-label="Go back"></button><button data-act="discard">Discard</button></div>
+    <section class="quickLog"><h1>Workout so far</h1>
+    ${draft.groups.map((g,i)=>`<button class="logged" data-act="editMove" data-index="${i}"><strong>${escape(g.name)}</strong><span>${g.rows.length} set${g.rows.length===1?'':'s'} · ${g.rows.every(r=>r.kg===g.rows[0].kg&&r.reps===g.rows[0].reps)?g.rows[0].reps+' reps · '+(+g.rows[0].kg?g.rows[0].kg+' kg':'Bodyweight'):'View sets'}</span></button>`).join('')}
+    <button class="full" data-act="anotherMove">+ Add exercise</button>
+    <details><summary>Duration (optional)</summary><label>Minutes<input type="number" min="1" max="1440" id="mins" value="${draft.minutes||''}"></label></details>
+    <button class="go" data-act="save">Save workout</button><output role="status"></output></section>`;
+   persist();return;
+  }
+  if(empty)try{localStorage.removeItem(draftKey)}catch{}
+  options=[...new Set([...history.flatMap(s=>s.groups.map(g=>g.name)),...library,...Object.values(moves).flat()])];
+  panel.innerHTML=`<div class="line"><button data-act="${empty?'exitLog':'overview'}" class="navBack" aria-label="Go back"></button></div>
+   <section class="quickLog"><h1>Which exercise?</h1>
+   <input id="pick" type="search" autocomplete="off" maxlength="60" placeholder="Search exercises" aria-label="Search exercises" aria-controls="results" enterkeyhint="search">
    <div id="results" aria-live="polite"></div>
-   ${empty?(history.length?'<button data-act="repeat">Repeat last workout</button>':''):`<details><summary>Duration (optional)</summary><label>Minutes<input type="number" min="1" max="1440" id="mins" value="${draft.minutes||''}"></label></details><button class="go" data-act="save">Save workout</button>`}
+   ${empty&&history.length?'<button data-act="repeat">Repeat last workout</button>':''}
    <output role="status"></output></section>`;
   const input=find('#pick');
-  input.onblur=()=>{if(!input.value&&draft.groups.length)setTimeout(()=>{if(input.isConnected&&!find('#results').contains(document.activeElement)&&document.activeElement!==input)searchResults()},180)};
-  input.onfocus=()=>{searchResults();input.scrollIntoView({block:'start'})};
   input.onkeydown=e=>{
    if(e.key==='Enter'&&!e.isComposing&&input.value.trim()){e.preventDefault();find('#results button')?.click()}
    if(e.key==='Escape'&&input.value){e.preventDefault();input.value='';searchResults()}
   };
-  searchResults();
-  if(!empty)persist();else try{localStorage.removeItem(draftKey)}catch{}
+  searchResults();input.focus();
+ }
+ function startMove(name,index){
+  editingIndex=index;
+  const prior=draft.groups[index]||history.flatMap(s=>s.groups).find(g=>key(g.name)===key(name));
+  const rows=prior?.rows.map(r=>({kg:String(r.kg||0),reps:String(r.reps||10),done:false}))||
+   Array.from({length:3},()=>({kg:'0',reps:'10',done:false}));
+  pendingMove={name,rows,feel:draft.groups[index]?.feel};
+  individual=rows.every(r=>r.kg===rows[0].kg&&r.reps===rows[0].reps)?-1:0;
+  moveScreen();
+ }
+ function moveScreen(){
+  const {name,rows,feel}=pendingMove;
+  const single=individual>=0,row=rows[Math.max(0,individual)];
+  panel.innerHTML=`<section class="quickLog adjust">
+   <div class="line"><button class="navBack" data-act="${editingIndex>=0?'overview':'anotherMove'}" aria-label="Go back"></button>
+   ${editingIndex>=0?'<button data-act="deleteMove">Remove</button>':''}</div>
+   <h1>${escape(name)}</h1>
+   ${single?'<div class="setStrip">'+rows.map((_,i)=>'<button data-act="selectSet" data-index="'+i+'" aria-pressed="'+(i===individual)+'">Set '+(i+1)+'</button>').join('')+'</div>':''}
+   <div class="wheels">${(single?['reps','kg']:['sets','reps','kg']).map(k=>`<div>${{sets:'Sets',reps:'Reps',kg:'Total kg'}[k]}<span class="roller" data-dial="${k}"><span></span><input aria-label="${k}" type="number" step="${k==='kg'?'.01':'1'}" min="${k==='kg'?0:1}" max="${k==='sets'?100:9999}" inputmode="${k==='kg'?'decimal':'numeric'}" required value="${k==='sets'?rows.length:row[k]}"><span></span></span></div>`).join('')}</div>
+   <p>Scroll to adjust or tap a number · 0 kg for bodyweight</p>
+   <div class="setTools">${single?'<button data-act="dropSet" '+(rows.length<2?'disabled':'')+'>Remove set</button>':'<button data-act="selectSet" data-index="0">Edit individual sets</button>'}<button data-act="appendSet">+ Set</button></div>
+   <details><summary>Effort (optional)</summary><div class="effort">${['Easy','Right','Hard'].map(v=>`<button data-act="moveFeel" data-value="${v}" aria-pressed="${v===feel}">${v==='Right'?'Just right':v}</button>`).join('')}</div></details>
+   <button class="go" data-act="saveMove">Save exercise</button><output></output></section>`;
+  panel.scrollTop=0;
+  find('[aria-pressed=true][data-act=selectSet]')?.scrollIntoView({block:'nearest',inline:'center'});
+  for(const roller of panel.querySelectorAll('.roller')){
+   const k=roller.dataset.dial,input=roller.querySelector('input'),step=k==='kg'?.5:1;
+   const value=n=>Math.round(n*100)/100;
+   function update(){
+    if(!input.validity.valid)return;
+    const v=+input.value;
+    roller.firstElementChild.textContent=v-step>=+input.min?value(v-step):'';
+    roller.lastElementChild.textContent=v+step<=+input.max?value(v+step):'';
+    if(k==='sets'){
+     while(rows.length<v)rows.push({...rows.at(-1)});
+     rows.length=v;
+    }else for(const r of single?[row]:rows)r[k]=String(v);
+   }
+   function shift(delta){
+    input.value=value(Math.max(+input.min,Math.min(+input.max,+input.value+delta*step)));
+    update();
+   }
+   input.oninput=update;input.onfocus=()=>input.select();update();
+   let drag;
+   roller.onpointerdown=e=>{
+    if(e.button!==0)return;
+    drag={start:e.clientY,last:e.clientY,moved:false};
+   };
+   roller.onpointermove=e=>{
+    if(!drag)return;
+    const n=Math.trunc((drag.last-e.clientY)/24);
+    if(n){roller.setPointerCapture(e.pointerId);drag.moved=true;drag.last-=n*24;shift(n)}
+   };
+   roller.onpointercancel=()=>drag=null;
+   roller.onpointerup=e=>{
+    if(!drag)return;
+    if(!drag.moved&&e.target!==input)shift(e.clientY<roller.getBoundingClientRect().top+roller.clientHeight/2?-1:1);
+    drag=null;
+   };
+   roller.onwheel=e=>{e.preventDefault();if(e.deltaY)shift(Math.sign(e.deltaY))};
+  }
  }
  function edit(){
   if(!draft.live)return openLogEntry();
@@ -302,19 +361,32 @@ export function logger({dbAction,updateCount,renderHistory,showHistory}){
   const pick=t.closest('[data-choice]');
   if(pick)return choose(Number(pick.dataset.choice));
   const act=t.dataset.act;if(!act||working)return;
-  if(act==='pickMove'){
-   const name=t.dataset.name;
-   let idx=draft.groups.findIndex(g=>key(g.name)===key(name));
-   if(idx<0){
-    add(name);idx=draft.groups.length-1;
-    if(moves.Bodyweight.some(n=>key(n)===key(name))||['pull-up','hanging leg raise','dips'].includes(key(name)))
-     for(const row of draft.groups[idx].rows)if(row.kg==='')row.kg='0';
+  if(act==='pickMove')return startMove(t.dataset.name,draft.groups.findIndex(g=>key(g.name)===key(t.dataset.name)));
+  if(act==='editMove'){const idx=+t.dataset.index;return startMove(draft.groups[idx].name,idx)}
+  if(act==='anotherMove'||act==='overview')return openLogEntry(act==='anotherMove');
+  if(act==='deleteMove'){
+   draft.groups.splice(editingIndex,1);return openLogEntry();
+  }
+  if(act==='moveFeel'){
+   pendingMove.feel=t.dataset.value;
+   for(const b of t.parentElement.querySelectorAll('button'))b.setAttribute('aria-pressed',b===t);
+   return;
+  }
+  if(['selectSet','appendSet','dropSet','saveMove'].includes(act)){
+   for(const input of panel.querySelectorAll('.roller input'))if(!input.reportValidity())return;
+   const rows=pendingMove.rows;
+   if(act==='saveMove'){
+    if(editingIndex<0)draft.groups.push(pendingMove);else draft.groups[editingIndex]=pendingMove;
+    pendingMove=null;return openLogEntry();
    }
-   openLogEntry();
-   const entry=find('article[data-index="'+idx+'"]');
-   entry.scrollIntoView({block:'center'});
-   const field=entry.querySelector('input[value=""]')||entry.querySelector('input');
-   field.focus();field.select();return;
+   if(act==='selectSet')individual=+t.dataset.index;
+   if(act==='appendSet'){
+    rows.push({...rows.at(-1)});individual=rows.length-1;
+   }
+   if(act==='dropSet'&&rows.length>1){
+    rows.splice(individual,1);individual=Math.min(individual,rows.length-1);
+   }
+   return moveScreen();
   }
   if(act==='plans')return today(choices.indexOf(mission));if(act==='refocus')return focusStep();if(act==='daily')return daily(true);
   if(act==='minutes'){profile.minutes=Number(t.dataset.value);return focusStep()}
@@ -406,7 +478,8 @@ if(act==='resume')return draft.plan?guide():edit();
    t.setAttribute('aria-pressed',r.done);t.closest('.row').classList.toggle('done',r.done);persist();tick();return;
   }
   if(act==='save'){
-   if(find('#pick').value.trim()){if(!draft.live){find('#pick').focus();find('output').textContent='Choose a match or clear the search.';return}find('output').textContent='Tap Add or clear the exercise field.';return}
+   if(!draft.live&&find('#mins')?.value&&!find('#mins').validity.valid){find('#mins').closest('details').open=true;find('#mins').reportValidity();return}
+   if(find('#pick')?.value.trim()){find('output').textContent='Tap Add or clear the exercise field.';return}
    for(const input of panel.querySelectorAll('input'))if((!draft.live||input.closest('.done'))&&!input.reportValidity())return;
    const groups=draft.groups.map(g=>({...g,rows:g.rows.filter(r=>!draft.live||r.done)})).filter(g=>g.rows.length);
    if(!groups.length){find('output').textContent=draft.live?'Confirm a set with ✓ first.':'Add an exercise first.';return}
@@ -415,13 +488,7 @@ if(act==='resume')return draft.plan?guide():edit();
    return;
   }
   edit();
-  if(!draft.live){
-   if(act==='more'){
-    const field=find('article[data-index="'+i+'"] [data-row="'+(g.rows.length-1)+'"] input');
-    field.focus();field.select();
-   }
-   return;
-  }
+  if(!draft.live)return;
   if(['add','more'].includes(act))find('#pick').scrollIntoView({block:'center'});
  };
 
