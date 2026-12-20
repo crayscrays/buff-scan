@@ -278,6 +278,8 @@ import {logger as launchLogger} from './dist/logger.mjs';
   const tap=(act,value)=>dialog.onclick({target:{closest:()=>null,dataset:{act,value}}});
   assert.ok(!dialog.innerHTML.includes('What to focus on?'));
   await tap('minutes','35');
+  assert.ok(dialog.innerHTML.includes('What do you have today?'));
+  await tap('equipment','Bodyweight');
   assert.ok(dialog.innerHTML.includes('What to focus on?'));
   assert.ok(!dialog.innerHTML.includes('How long today?'));
   await tap('daily');
@@ -299,6 +301,9 @@ import {logger as launchLogger} from './dist/logger.mjs';
   localStorage.setItem=()=>{};
   try{
    await tap('planned');
+   assert.ok(dialog.innerHTML.includes('Do this exercise last'));
+   await tap('deferMove');
+   assert.ok(dialog.innerHTML.includes('Do this exercise last'));
    assert.ok(dialog.innerHTML.includes('Recommend for me'));
    await tap('ignore');
    assert.ok(dialog.innerHTML.includes('Start exercise'));
@@ -421,4 +426,54 @@ console.log('Passed: live search, word matching, aliases and custom exercise fal
   assert.equal(stored,null);
   dialog.onclose();
  }finally{globalThis.document=env.document;Object.defineProperty(globalThis,'localStorage',{configurable:true,value:env.localStorage})}
+}
+import {alternatives,prescribe} from './dist/coach.mjs';
+for(const gear of Object.keys(guidedMoves)){
+ for(const focus of ['Balanced','Legs','Chest','Back',...(gear==='Bodyweight'?['Core','Glutes','Calves']:['Arms','Shoulders'])]){
+  for(const minutes of [20,35,50])for(const prior of [[],[{plan:'A',groups:[]}]]){
+   const p={gear,focus,minutes,level:'New',goal:'Muscle'};
+   const {groups}=plan(p,prior);
+   assert.equal(new Set(groups.map(g=>g.name)).size,minutes===20?3:minutes===35?4:6,JSON.stringify(p));
+   if(focus!=='Balanced')assert.equal(groups[0].area,focus);
+   if(['Chest','Arms','Shoulders','Back'].includes(focus))assert.ok(!groups.some(g=>g.area==='Legs'));
+   for(const [index,g] of groups.entries()){
+    assert.ok(guides[g.name.toLowerCase()],g.name);
+    for(const alt of alternatives(p,groups,index)){
+     assert.equal(alt.area,g.area);
+     assert.ok(guides[alt.name.toLowerCase()],alt.name);
+     assert.ok(!groups.some(x=>x.name===alt.name));
+     if(gear==='Bodyweight')assert.ok(guidedMoves.Bodyweight.includes(alt.name));
+    }
+   }
+  }
+ }
+}
+const pastSet={name:'Bench press',feel:'Right',rows:[{kg:'40',reps:'10'},{kg:'40',reps:'10'}]};
+const progressed=prescribe({goal:'Muscle'},[{groups:[pastSet]}],{name:'Bench press',area:'Chest'},2);
+assert.equal(progressed.rows[0].reps,'11');
+assert.match(progressed.hint,/Last time/);
+console.log('Passed focused plans, guided alternatives and previous-session context.');
+{
+ const env={document:globalThis.document,localStorage:globalThis.localStorage};
+ const dialog={showModal(){this.open=true},querySelector:q=>q==='#rest'?{}:null};
+ let draft;
+ try{
+  globalThis.document={createElement:()=>dialog,body:{append(){}}};
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:()=>null,setItem:(k,v)=>{if(k==='buff-scan-log-v1')draft=JSON.parse(v)}}});
+  const launch=launchLogger({dbAction:async()=>[]});
+  const tap=(act,value)=>dialog.onclick({target:{closest:()=>null,dataset:{act,value}}});
+  await launch();await tap('minutes','20');await tap('equipment','Gym');await tap('focus','Chest');
+  assert.ok(dialog.innerHTML.includes('Other workouts'));
+  await tap('planned');
+  const first=draft.groups[0].name;
+  assert.ok(dialog.innerHTML.includes('Swap exercise'));
+  await tap('substitute','0');
+  assert.notEqual(draft.groups[0].name,first);
+  assert.equal(draft.groups[0].area,'Chest');
+  assert.ok(dialog.innerHTML.includes('Undo swap'));
+  await tap('undoSwap');assert.equal(draft.groups[0].name,first);
+ }finally{
+  dialog.onclose();globalThis.document=env.document;
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:env.localStorage});
+ }
 }

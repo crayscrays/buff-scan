@@ -440,3 +440,11 @@ body:not(.is-recording):has(#studio:not([hidden]) #cameraEmpty:not([hidden])){
 #log .simpleEntry input{width:100%;border:none;border-radius:14px;background:#202521;font:650 clamp(19px,5.6vw,24px) system-ui;letter-spacing:-.04em;color:#fff;padding:10px 12px;text-align:center;appearance:textfield;font-variant-numeric:tabular-nums}
 #log .simpleEntry input:focus{background:#262f20;color:#d5fa48;outline:1px solid #d5fa48}
 #log .simpleEntry input::-webkit-inner-spin-button,#log .simpleEntry input::-webkit-outer-spin-button{appearance:none}
+#log .otherPlans summary,#log .switchMove summary{cursor:pointer;padding:14px 0;color:#c6d0c6;font-size:15px}
+#log .otherPlans article{margin:8px 0}
+#log .switchMove button,#log .lesson .undoSwap{display:block;width:100%;margin:6px 0;text-align:left;font-size:15px}
+#log .switchMove summary,#log .lesson .undoSwap{color:#d5fa48}
+#log .lesson .undoSwap{background:transparent;padding:0}
+#log .planRows .why{color:#c4cec0;font-size:14px;margin:6px 0 10px}
+#log .numbers summary{cursor:pointer;padding:14px 0;color:#c6d0c6}
+#log .lesson .numbers button.full{background:#272e27;color:#d5fa48;margin-top:14px}

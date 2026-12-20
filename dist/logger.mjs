@@ -1,4 +1,4 @@
-import {mountCard} from './share.mjs?v=setrows15';
+import {mountCard} from './share.mjs?v=coach16';
 import {guides,pictures} from './guides.mjs';
 export function nextStep(groups){
  const i=groups.findIndex(g=>g.rows.some(r=>!r.done));
@@ -33,7 +33,7 @@ export async function shareImage(blob){
  catch(e){if(e.name==='AbortError')return;}
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
 }
-import {plan,moves} from './coach.mjs?v=pick2';
+import {plan,moves,alternatives,prescribe} from './coach.mjs?v=coach16';
 import {card as planCard} from './muscles.mjs?v=pick2';
 export function logger({dbAction,updateCount,renderHistory,showHistory}){
  const panel=document.createElement('dialog');panel.id='log';document.body.append(panel);
@@ -41,7 +41,7 @@ export function logger({dbAction,updateCount,renderHistory,showHistory}){
  const find=s=>panel.querySelector(s),draftKey='buff-scan-log-v1';
  const persist=()=>{try{localStorage.setItem(draftKey,JSON.stringify(draft))}catch{find('output').textContent='Keep this screen open. Draft storage unavailable.'}};
  const profileKey='buff-plan-1';
- let profile,mission,choices;
+ let profile,mission,choices,gearKnown,undoMove;
  const settings=[
   ['gear','What equipment do you have?',['Gym','Dumbbells','Bodyweight']],
   ['goal','What’s your goal?',['Muscle','Strength','Fitness']],
@@ -58,61 +58,65 @@ export function logger({dbAction,updateCount,renderHistory,showHistory}){
   const [field,title,options]=settings[i];
   question(title,options,'setting'+i,pending[field],i?'back'+(i-1):'daily',pills('Settings',i,settings.length));
  }
- function listMoves(){return mission.groups.map(g=>`<div class="move"><span>${g.name}</span><b>${needsBaseline(g,history)?'New':g.rows.length+' × '+(g.rows.every(r=>r.reps===g.rows[0].reps)?g.rows[0].reps:g.rows.map(r=>r.reps).join('/'))}</b></div>`).join('')}
+ function listMoves(){return mission.groups.map(g=>`<div class="move"><span>${g.name}</span><b>${needsBaseline(g,history)?g.rows.length+' sets':g.rows.length+' × '+(g.rows.every(r=>r.reps===g.rows[0].reps)?g.rows[0].reps:g.rows.map(r=>r.reps).join('/'))}</b></div>`).join('')}
  function daily(keepFocus=false){
   clearInterval(timer);
   if(draft)return today();
   profile??={goal:'Fitness',gear:'Bodyweight',level:'New',minutes:20,days:3};
   if(!keepFocus)profile.focus='Balanced';
-  question('How long today?',[20,35,50],'minutes',profile.minutes,'close','<button data-act="setup">'+profile.gear+' · Edit</button>',
+  question('How long today?',[20,35,50],'minutes',profile.minutes,'close','<button data-act="setup">'+(gearKnown?profile.gear+' · Edit':'Preferences')+'</button>',
    '<button class="full" data-act="later">Log completed workout</button><details><summary>More options</summary><button data-act="live">Freestyle</button></details>');
+ }
+ function equipment(){
+  question('What do you have today?',settings[0][2],'equipment',null,'daily',profile.minutes+' min');
  }
  function focusStep(){
   const focus=profile.gear==='Bodyweight'?['Chest','Back','Legs','Core','Glutes','Calves']:['Chest','Back','Legs','Arms','Shoulders'];
   if(!focus.includes(profile.focus))profile.focus='Balanced';
-  question('What to focus on?', ['Balanced',...focus],'focus',profile.focus,'daily',profile.minutes+' min');
+  question('What to focus on?', ['Balanced',...focus],'focus',profile.focus,'daily','<button data-act="changeGear">'+profile.gear+' · Change</button>');
  }
  function choose(i){
   mission=choices[i];
   const deck=find('.deck');
   if(deck){
    deck.innerHTML=cards();
-   deck.children[i].scrollIntoView({block:'nearest'});
-   deck.children[i].querySelector('button').focus({preventScroll:true});
+   panel.scrollTop=0;
+   find('[data-act=planned]')?.focus({preventScroll:true});
   }
  }
  function cards(){
-  return choices.map((p,i)=>{
+  const cards=choices.map((p,i)=>{
    const selected=mission===p;
    return `<article class="option">${planCard(p,i).replace('aria-pressed="'+(i===0)+'"','aria-expanded="'+selected+'" aria-pressed="'+selected+'"')}
-    ${selected?'<div class="planRows">'+listMoves()+'</div><button class="go" data-act="planned">Start workout</button>':''}</article>`;
-  }).join('');
+    ${selected?'<div class="planRows">'+(p.reason?'<p class="why">'+p.reason+'</p>':'')+listMoves()+'</div><button class="go" data-act="planned">Start workout</button>':''}</article>`;
+  });
+  const index=choices.indexOf(mission);
+  return cards[index]+'<details class="otherPlans"><summary>Other workouts</summary>'+cards.filter((_,i)=>i!==index).join('')+'</details>';
  }
  function today(selection=0){
   clearInterval(timer);
   profile??={goal:'Fitness',gear:'Bodyweight',level:'New',minutes:20,days:3,focus:'Balanced'};
   choices=[0,1,2].map(i=>plan(profile,history,i));mission=choices[selection]||choices[0];panel.scrollTop=0;
 
-  const monday=new Date();monday.setHours(0,0,0,0);monday.setDate(monday.getDate()-(monday.getDay()+6)%7);
-  const week=history.filter(s=>new Date(s.date)>=monday).length;
-  const done=history.some(s=>new Date(s.date).toDateString()===new Date().toDateString());
-  const rest=done||week>=profile.days;
   panel.innerHTML=`<section class="plans">
    <div class="line"><button data-act="${draft?'close':'refocus'}" class="navBack" aria-label="Go back"></button><button data-act="progress">Progress</button></div>
-   <h1>${draft?'Pick up where you left off':rest?'Next workout':'Choose a workout'}</h1>
-   ${draft?`<p>${escape(draft.plan||'Workout')} · ${draft.groups.flatMap(g=>g.rows).filter(r=>r.done).length} sets done</p><button class="go" data-act="resume">Resume</button><button class="full" data-act="discard">Discard draft</button>`:`<p>${rest?'Recovery day · ':''}${profile.minutes} min · ${profile.gear} · ${profile.focus==='Balanced'?'Overall':profile.focus}</p><div class="deck">${cards()}</div>`}
+   <h1>${draft?'Pick up where you left off':'Your workout'}</h1>
+   ${draft?`<p>${escape(draft.plan||'Workout')} · ${draft.groups.flatMap(g=>g.rows).filter(r=>r.done).length} sets done</p><button class="go" data-act="resume">Resume</button><button class="full" data-act="discard">Discard draft</button>`:`<p>${profile.minutes} min · ${profile.gear} · ${profile.focus==='Balanced'?'Overall':profile.focus}</p><div class="deck">${cards()}</div>`}
   </section>`;
   panel.scrollTop=0;
  }
  function progress(){
   const all=new Map(),muscles={};
+  const monday=new Date();
+  monday.setDate(monday.getDate()-(monday.getDay()+6)%7);monday.setHours(0,0,0,0);
+  const week=history.filter(s=>new Date(s.date)>=monday).length;
   for(const s of history)for(const g of s.groups){
    if(g.area)muscles[g.area]=(muscles[g.area]||0)+g.rows.length;
    const k=key(g.name);
    if(!all.has(k))all.set(k,[]);
    all.get(k).push({date:s.date,...g});
   }
-  panel.innerHTML='<button data-act="plans" class="navBack" aria-label="Go back"></button><h1>Progress</h1><p>'+history.reduce((n,s)=>n+s.stats.xp,0)+' XP</p>'+(!all.size?'<p>Complete your first workout to see your progress.</p>':'')+
+  panel.innerHTML='<button data-act="plans" class="navBack" aria-label="Go back"></button><h1>Progress</h1><p>'+week+' of '+profile.days+' workouts this week</p><p>'+history.reduce((n,s)=>n+s.stats.xp,0)+' XP</p>'+(!all.size?'<p>Complete your first workout to see your progress.</p>':'')+
   Object.entries(muscles).map(([area,n])=>'<div class="move">'+area+'<b>'+n+' sets · Lv '+(1+Math.floor(n/10))+'</b></div>').join('')+
   [...all.values()].map(list=>`<details><summary>${escape(list[0].name)} · ${list.length} sessions</summary>${list.map(g=>'<p>'+new Date(g.date).toLocaleDateString()+' · '+g.rows.map(r=>r.kg+' kg × '+r.reps).join(' / ')+'</p>').join('')}</details>`).join('');
   panel.scrollTop=0;
@@ -128,7 +132,7 @@ export function logger({dbAction,updateCount,renderHistory,showHistory}){
    history=(await dbAction('readonly',s=>s.getAll())).filter(s=>s.groups).sort((a,b)=>b.date.localeCompare(a.date));
    draft=JSON.parse(localStorage.getItem(draftKey)||'null');
    if(history.some(s=>s.id===draft?.id))draft=null;
-   profile=JSON.parse(localStorage.getItem(profileKey)||'null');
+   profile=JSON.parse(localStorage.getItem(profileKey)||'null');gearKnown=!!profile?.gear;
   }catch(error){
    console.error('Workout history or settings unavailable',error);
    panel.innerHTML='<button data-act="close" class="navBack" aria-label="Go back"></button><p>Could not read saved workouts or settings.</p><button data-act="home">Retry</button>';
@@ -153,19 +157,24 @@ export function logger({dbAction,updateCount,renderHistory,showHistory}){
  }
  function previewMove(g,body,ask,finished){
   const info=guides[key(g.name)];
+  const index=draft.groups.indexOf(g);
+  const options=alternatives(profile,draft.groups,index);
+  const later=draft.groups.slice(index+1).some(m=>m.rows.some(r=>!r.done));
   const same=g.rows.every(r=>r.kg===g.rows[0].kg&&r.reps===g.rows[0].reps);
   panel.innerHTML=`<section class="lesson">
    <div class="bar"><button data-act="home">Pause</button><button id="rest" data-act="skip" hidden></button><button data-act="list">Edit</button></div>
    ${meters(draft.groups,g,finished)}
    <h1>${escape(g.name)}</h1>
+   ${undoMove?.index===index?'<button class="undoSwap" data-act="undoSwap">Undo swap</button>':''}
+   ${options.length||later?`<details class="switchMove"><summary>${options.length?"Swap exercise":"Equipment busy?"}</summary>${options.map((m,k)=>`<button data-act="substitute" data-value="${k}">${escape(m.name)}</button>`).join('')}${later?'<button data-act="deferMove">Do this exercise last</button>':''}</details>`:''}
    ${info?`<div class="poses">${pictures(info[0])}</div><p>${info[1]}</p>`:''}
-   ${ask?`<h2>${body?'How many reps last time?':'Your last comfortable set'}</h2>
+   ${ask?`<details class="numbers" ${g.baseline?'open':''}><summary>Enter my previous set</summary><h2>${body?'How many reps last time?':'Your last comfortable set'}</h2>
    <div class="target">${body?'':'<label><input id="priorKg" required type="number" min="0" max="9999" step=".01" inputmode="decimal" placeholder="—">kg total</label><span>×</span>'}
-   <label><input id="priorReps" required type="number" min="1" max="9999" inputmode="numeric" placeholder="—">reps</label></div>`:''}
+   <label><input id="priorReps" required type="number" min="1" max="9999" inputmode="numeric" placeholder="—">reps</label></div><button class="full" data-act="baseline">Use my numbers</button></details>`:''}
    ${ask?'':`${(same?g.rows.slice(0,1):g.rows).map((row,i)=>`<div class="move"><span>${same&&g.rows.length>1?g.rows.length+" sets":"Set "+(i+1)}</span><b>${body?'':row.kg===''?'Choose kg × ':escape(row.kg)+' kg × '}${escape(row.reps)} reps</b></div>`).join('')}`}
    ${!ask&&g.hint?`<p>${escape(g.hint)}</p>`:''}
    <output role="status"></output>
-   ${ask?'<button class="go" data-act="baseline">Use my numbers</button><button class="full" data-act="ignore">Recommend for me</button>':'<button class="go" data-act="beginMove">Start exercise</button>'}
+   ${ask?'<button class="go" data-act="ignore">Recommend for me</button>':'<button class="go" data-act="beginMove">Start exercise</button>'}
    ${!ask&&g.baseline?'<button class="full" data-act="revise">Edit previous set</button>':''}
   </section>`;
   tick();timer=setInterval(tick,1000);panel.scrollTop=0;persist();
@@ -362,7 +371,9 @@ export function logger({dbAction,updateCount,renderHistory,showHistory}){
    pendingMove=null;return openLogEntry();
   }
   if(act==='plans')return today(choices.indexOf(mission));if(act==='refocus')return focusStep();if(act==='daily')return daily(true);
-  if(act==='minutes'){profile.minutes=Number(t.dataset.value);return focusStep()}
+  if(act==='minutes'){profile.minutes=Number(t.dataset.value);return gearKnown?focusStep():equipment()}
+  if(act==='equipment'){profile.gear=t.dataset.value;gearKnown=true;return focusStep()}
+  if(act==='changeGear')return equipment();
   if(act==='focus'){profile.focus=t.dataset.value;return today()}
   if(act==='setup'){pending={...profile};return setup()}
   if(act.startsWith('back'))return setup(Number(act.slice(4)));
@@ -370,13 +381,32 @@ export function logger({dbAction,updateCount,renderHistory,showHistory}){
    const i=Number(act.slice(7)),field=settings[i][0];
    pending[field]=field==='days'?Number(t.dataset.value):t.dataset.value;
    if(i+1<settings.length)return setup(i+1);
-   profile=pending;localStorage.setItem(profileKey,JSON.stringify(profile));return daily();
+   profile=pending;gearKnown=true;localStorage.setItem(profileKey,JSON.stringify(profile));return daily();
   }
   if(act==='progress')return progress();
   if(act==='history'){panel.close();showHistory();return}
   if(act==='home')return open();
   if(act==='exitLog'){draft=null;return daily(true)}
-    if(act==='beginMove'){nextStep(draft.groups).g.started=true;return guide()}
+    if(act==='beginMove'){undoMove=null;nextStep(draft.groups).g.started=true;return guide()}
+  if(act==='deferMove'){
+   const {i,g}=nextStep(draft.groups);
+   if(g.rows.some(r=>r.done)||i===draft.groups.length-1)return;
+   draft.groups.push(...draft.groups.splice(i,1));undoMove=null;return guide();
+  }
+  if(act==='substitute'||act==='undoSwap'){
+   const {i,g}=nextStep(draft.groups);
+   if(g.rows.some(r=>r.done))return;
+   if(act==='undoSwap'){
+    if(undoMove?.index!==i)return;
+    draft.groups[i]=undoMove.g;undoMove=null;
+   }else{
+    const alt=alternatives(profile,draft.groups,i)[Number(t.dataset.value)];
+    if(!alt)return;
+    undoMove={index:i,g};
+    draft.groups[i]=prescribe(profile,history,alt,g.rows.length);
+   }
+   return guide();
+  }
   if(act==='revise'){
    const {g}=nextStep(draft.groups);
    clearInterval(timer);return previewMove(g,moves.Bodyweight.some(n=>key(n)===key(g.name)),true);
@@ -422,7 +452,7 @@ export function logger({dbAction,updateCount,renderHistory,showHistory}){
    persist();return saveGroups(draft.groups);
   }
 if(act==='resume')return draft.plan?guide():edit();
-  if(act==='planned'){localStorage.setItem(profileKey,JSON.stringify(profile));draft={id:crypto.randomUUID(),start:Date.now(),live:true,plan:mission.title,groups:mission.groups};panel.scrollTop=0;guide();return}
+  if(act==='planned'){undoMove=null;localStorage.setItem(profileKey,JSON.stringify(profile));draft={id:crypto.randomUUID(),start:Date.now(),live:true,plan:mission.title,groups:mission.groups};panel.scrollTop=0;guide();return}
   if(act==='close'){panel.close();return}
   if(act==='live'||act==='later'){panel.scrollTop=0;draft={id:crypto.randomUUID(),start:Date.now(),live:act==='live',groups:[]};edit();if(act==='later')find('#pick')?.focus();return}
   if(act==='share')return shareImage(card);
