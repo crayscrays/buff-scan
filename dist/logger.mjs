@@ -1,4 +1,4 @@
-import {mountCard} from './share.mjs?v=coach16';
+import {mountCard} from './share.mjs?v=post17';
 import {guides,pictures} from './guides.mjs';
 export function nextStep(groups){
  const i=groups.findIndex(g=>g.rows.some(r=>!r.done));
@@ -33,7 +33,7 @@ export async function shareImage(blob){
  catch(e){if(e.name==='AbortError')return;}
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
 }
-import {plan,moves,alternatives,prescribe} from './coach.mjs?v=coach16';
+import {plan,moves,alternatives,prescribe} from './coach.mjs?v=post17';
 import {card as planCard} from './muscles.mjs?v=pick2';
 export function logger({dbAction,updateCount,renderHistory,showHistory}){
  const panel=document.createElement('dialog');panel.id='log';document.body.append(panel);
@@ -498,7 +498,7 @@ if(act==='resume')return draft.plan?guide():edit();
  function report(s){
 
   clearInterval(timer);card=null;
-  panel.innerHTML='<button data-act="close">Done</button>'+(s.guidedComplete?'<h1>Workout complete</h1>':'')+'<section class="formats"><section class="resultGraphic"><canvas aria-label="Workout summary"></canvas></section><button class="go" data-act="share" disabled>Share workout</button><div class="exportActions"><button data-download disabled>Download PNG</button></div><div class="shareSwitches"><label><input type="checkbox" data-map checked>Diagram</label><label><input type="checkbox" data-clear>Transparent</label></div></section><output></output><details><summary>Set breakdown</summary>'+s.groups.map(g=>'<h2>'+escape(g.name)+'</h2><p>'+g.rows.map(r=>r.kg+' kg × '+r.reps).join(' · ')+'</p>').join('')+'</details>';
+  panel.innerHTML='<button data-act="close">Done</button>'+(s.guidedComplete?'<h1>Workout complete</h1>':'')+'<section class="formats"><div class="postTabs" aria-label="Share style"><button data-style="Session">Session</button><button data-style="Lift">Top set</button><button data-style="Log">Full log</button></div><select data-lift aria-label="Featured exercise" hidden></select><section class="resultGraphic"><canvas aria-label="Workout summary"></canvas></section><button class="go" data-act="share" disabled>Share workout</button><div class="exportActions"><button data-download disabled>Download PNG</button></div></section><output></output><details><summary>Set breakdown</summary>'+s.groups.map(g=>'<h2>'+escape(g.name)+'</h2><p>'+g.rows.map(r=>r.kg+' kg × '+r.reps).join(' · ')+'</p>').join('')+'</details>';
   panel.scrollTop=0;
   mountCard(panel,s,blob=>{card=blob});
 

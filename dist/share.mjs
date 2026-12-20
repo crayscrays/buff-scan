@@ -1,4 +1,3 @@
-import {figure} from './muscles.mjs?v=flex1';
 const key=n=>n.trim().toLowerCase();
 const load=r=>+r.kg?+r.kg+' kg':r.kg===''?'':'BW';
 const plural=(n,label)=>n+' '+label+(Number(n)===1?'':'s');
@@ -34,27 +33,20 @@ export function runs(rows){
  return out;
 }
 const lime='#d5fa48',white='#fafbf8',muted='#c2cac4';
-export function paint(canvas,s,map,transparent=false){
+export function paint(canvas,s){
  const groups=s.groups.map(g=>({...g,lines:runs(g.rows)}));
  const rows=groups.flatMap(g=>g.lines),total=rows.reduce((n,r)=>n+r.sets,0);
  const c=canvas.getContext('2d'),layout=liftLayout(c,groups);
- const offset=map?470:0,W=canvas.width=layout.W,H=canvas.height=360+groups.length*112+offset;
+ const offset=0,W=canvas.width=layout.W,H=canvas.height=360+groups.length*112+offset;
  function rect(x,y,w,h,color){c.fillStyle=color;c.fillRect(x,y,w,h)}
  function text(t,x,y,size,color=white,width=970,align='left',heavy=false){
   c.font=(heavy?'italic 900 ':'650 ')+size+'px "Helvetica Neue",Arial,sans-serif';
   c.textAlign=align;c.fillStyle=color;c.fillText(String(t),x,y);
  }
- if(transparent){c.shadowColor='#000a';c.shadowBlur=7;c.shadowOffsetY=2}
- else{
-  const bg=c.createLinearGradient(0,0,W*.4,H);
-  bg.addColorStop(0,'#27352b');bg.addColorStop(.55,'#141a16');bg.addColorStop(1,'#0d110e');
-  c.beginPath();c.roundRect(0,0,W,H,56);c.fillStyle=bg;c.fill();
-  c.strokeStyle='#ffffff24';c.lineWidth=3;c.stroke();
- }
+ c.fillStyle='#111612';c.fillRect(0,0,W,H);
  const date=new Date(s.date).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
  text('buff scan',54,88,49,white,300,'left',true);
  text(date.toUpperCase(),W-54,85,37,muted,490,'right');
- if(map)c.drawImage(map,(W-450)/2,130,450,450);
   const end=W-54;
   text('EXERCISE',54,185+offset,32,muted);
   text('SETS',layout.setsEnd,185+offset,32,muted,130,'right');
@@ -79,45 +71,99 @@ export function paint(canvas,s,map,transparent=false){
   const note=[layout.items.some(r=>r.dumbbell)?'Dumbbells · total load':'',rows.some(r=>r.weight==='BW')?'BW = bodyweight':''].filter(Boolean).join('   /   ');
   text(note,end,y+82,31,muted,650,'right');
 }
-export function muscleTargets(groups){
- const patterns=[
-  [/calf/i,'Calves'],[/hip thrust|glute bridge/i,'Glutes'],[/leg curl|squat|lunge|deadlift|leg press|leg extension/i,'Legs'],
-  [/shoulder|lateral raise|face pull/i,'Shoulders'],[/curl|triceps|dips/i,'Arms'],
-  [/push-up|bench press|floor press|chest fly|dumbbell press/i,'Chest'],
-  [/pull-up|pulldown|row|prone w/i,'Back'],[/crunch|leg raise|bird dog|dead bug/i,'Core']
- ];
- return new Set(groups.map(g=>g.area||patterns.find(([test])=>test.test(g.name))?.[1]).filter(Boolean));
+export function topSet(g){
+ return g.rows.reduce((a,b)=>+b.kg>+a.kg||(+b.kg===+a.kg&&+b.reps>+a.reps)?b:a);
+}
+const ink='#101310';
+export function art(canvas,s,featured){
+ const W=canvas.width=1080,H=canvas.height=featured?1350:1920,c=canvas.getContext('2d');
+ const rows=s.groups.flatMap(g=>g.rows),date=new Date(s.date).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}).toUpperCase();
+ const accent=featured?ink:lime;
+ function write(str,x,y,size,color=accent,align='left',max=928,bold=false){
+  c.font=(bold?'italic 900 ':'600 ')+size+'px "Helvetica Neue",Arial,sans-serif';
+  c.fillStyle=color;c.textAlign=align;c.fillText(String(str),x,y,max);
+ }
+ function box(x,y,w,h,color){c.fillStyle=color;c.fillRect(x,y,w,h)}
+ box(0,0,W,H,featured?'#e0fb5a':'#0c0f0d');
+ const head=featured?108:215;
+ write('buff scan',72,head,58,accent,'left',420,true);
+ write(date,1008,head,35,accent,'right');
+ box(72,head+45,936,3,accent);
+ if(featured){
+  const r=topSet(featured),weighted=+r.kg>0;
+  write(featured.name.toUpperCase(),69,298,83,ink,'left',935,true);
+  write(weighted?'HEAVIEST SET':'MOST REPS IN ONE SET',76,438,36);
+  write(weighted?r.kg:r.reps,48,776,390,ink,'left',730,true);
+  write(weighted?'KG':'REPS',1000,776,96,ink,'right',215,true);
+  write(weighted?'× '+plural(+r.reps,'rep'):(r.kg===''?'Load unrecorded':'Bodyweight'),72,904,90,ink,'left',900,true);
+  box(72,1010,936,3,ink);
+  write(plural(featured.rows.length,'set'),72,1115,56);
+  write(plural(featured.rows.reduce((n,x)=>n+ +x.reps,0),'rep')+' total',1008,1115,56,ink,'right',610);
+  if(/dumbbell/i.test(featured.name))write('Combined dumbbell weight',72,1240,36);
+  return;
+ }
+ const title=s.plan?.replace(/ focus$/i,' day')|| (s.groups.length===1?s.groups[0].name:'Strength session');
+ write(title.toUpperCase(),65,417,126,white,'left',940,true);
+ const gradient=c.createRadialGradient(540,940,50,540,940,570);
+ gradient.addColorStop(0,'#36442a');gradient.addColorStop(1,'#0c0f0d');
+ box(0,447,1080,965,gradient);
+ const max=Math.max(...rows.map(r=>+r.reps),1),n=rows.length;
+ const gap=Math.min(95,618/Math.max(n-1,1)),thick=Math.max(1,gap*.64);
+ c.save();c.translate(540,925);c.rotate(-.24);
+ function oval(y,rx,ry,color){
+  c.fillStyle=color;c.beginPath();c.ellipse(0,y,rx,ry,0,0,Math.PI*2);c.fill();
+ }
+ for(let i=n-1;i>=0;i--){
+  const row=rows[i],y=(i-(n-1)/2)*gap;
+  const radius=151+Math.sqrt(+row.reps/max)*204,ry=radius*.265;
+  const edge=c.createLinearGradient(-radius,0,radius,0);
+  for(const [pos,color] of [[0,'#526222'],[.08,'#c6f632'],[.17,'#efffa2'],[.36,'#9ec91c'],[.76,'#455912'],[.97,'#aacc35'],[1,'#354112']])edge.addColorStop(pos,color);
+  oval(y+thick,radius,ry,edge);
+  box(-radius,y,2*radius,thick,edge);
+  const face=c.createLinearGradient(0,y-ry,0,y+ry);
+  face.addColorStop(0,'#5a7616');face.addColorStop(.9,lime);face.addColorStop(1,'#f3ffc5');
+  oval(y,radius,ry,face);
+  oval(y,radius*.91,ry*.91,'#839e27');
+  oval(y+2,radius*.89,ry*.89,face);
+  oval(y,69,19,'#1b220c');oval(y+5,63,14,'#435515');
+ }
+ c.restore();
+ write('1 plate per set   /   Wider plates = more reps',540,1430,34,muted,'center');
+ box(72,1496,936,2,'#475041');
+ const values=[s.groups.length,n,rows.reduce((a,r)=>a+ +r.reps,0)];
+ values.forEach((v,i)=>{
+  write(v,215+325*i,1630,108,white,'center',280,true);
+  write(['Exercises','Sets','Reps'][i],215+325*i,1692,40,accent,'center');
+ });
 }
 export function mountCard(panel,s,ready){
- const canvas=panel.querySelector('canvas'),parts=muscleTargets(s.groups);
- const share=panel.querySelector('[data-act=share]'),download=panel.querySelector('[data-download]'),toggle=panel.querySelector('[data-clear]');
- const diagram=panel.querySelector('[data-map]');
- diagram.disabled=true;diagram.checked=!!parts.size;
- let map,current,revision=0;
- canvas.setAttribute('aria-label',[...parts,...s.groups.map(g=>g.name+' '+plural(g.rows.length,'set')+' '+g.rows.map(r=>r.reps+' reps '+load(r)).join(', '))].join('. '));
+ const canvas=panel.querySelector('canvas'),share=panel.querySelector('[data-act=share]'),download=panel.querySelector('[data-download]');
+ const select=panel.querySelector('[data-lift]'),tabs=panel.querySelectorAll('[data-style]');
+ let style='Session',revision=0,current;
+ s.groups.forEach((g,i)=>select.add(new Option(g.name,i)));
+ select.selectedIndex=s.groups.reduce((winner,g,i)=>+topSet(g).kg>+topSet(s.groups[winner]).kg?i:winner,0);
+ function draw(){
+  const id=++revision;
+  ready(null);current=null;download.disabled=share.disabled=true;
+  for(const b of tabs)b.setAttribute('aria-pressed',b.dataset.style===style);
+  select.hidden=style!=='Lift'||s.groups.length===1;
+  const g=style==='Lift'?s.groups[select.selectedIndex]:null;
+  if(style==='Log')paint(canvas,s);else art(canvas,s,g);
+  canvas.setAttribute('aria-label',style+'. '+(g?[g]:s.groups).map(m=>m.name+' '+m.rows.map(r=>r.reps+' reps '+load(r)).join(', ')).join('. '));
+  canvas.toBlob(blob=>{
+   if(id!==revision||!canvas.isConnected)return;
+   ready(blob);current=blob;download.disabled=share.disabled=!blob;
+   if(!blob)panel.querySelector('output').textContent='Image unavailable.';
+  });
+ }
+ for(const b of tabs)b.onclick=()=>{style=b.dataset.style;draw()};
+ select.onchange=draw;
  download.onclick=()=>{
   if(!current)return;
   const a=document.createElement('a');
   a.href=URL.createObjectURL(current);
-  a.download='buff-scan-'+s.date.slice(0,10)+(toggle.checked?'-transparent':'')+'.png';
+  a.download='buff-scan-'+style.toLowerCase()+'-'+s.date.slice(0,10)+'.png';
   a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
  };
- function draw(){
-  const id=++revision;
-  current=null;ready(null);share.disabled=download.disabled=true;
-  paint(canvas,s,diagram.checked?map:null,toggle.checked);
-  canvas.style.width=canvas.width/3.25+'px';
-  canvas.toBlob(blob=>{
-   if(id!==revision||!canvas.isConnected)return;
-   ready(blob);share.disabled=download.disabled=!blob;current=blob;
-   if(!blob)panel.querySelector('output').textContent='Image unavailable.';
-  });
- }
- diagram.onchange=toggle.onchange=draw;
- if(!parts.size)return draw();
- const img=new Image();
- toggle.disabled=true;
- img.onload=()=>{if(canvas.isConnected){map=img;diagram.disabled=false;toggle.disabled=false;draw()}};
- img.onerror=()=>{if(canvas.isConnected){diagram.checked=false;toggle.disabled=false;draw();panel.querySelector('output').textContent='Muscle diagram unavailable.'}};
- img.src='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="970" height="970" viewBox="0 0 194 194">'+figure(false,parts)+figure(true,parts)+'</svg>');
+ draw();
 }

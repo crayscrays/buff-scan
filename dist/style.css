@@ -375,13 +375,6 @@ body:not(.is-recording):has(#studio:not([hidden]) #cameraEmpty:not([hidden])){
 #log .resultGraphic canvas{margin-inline:auto}
 
 #log .formats .resultGraphic canvas{border:0;border-radius:0;background:transparent;display:block}
-#log .formats .shareSwitches label{display:flex;align-items:center;justify-content:center;gap:8px;color:#e5e9e4;font:600 14px system-ui;flex:1}
-#log .shareSwitches input[type=checkbox]{width:18px;height:18px;min-height:0;margin:0;accent-color:#d5fa48;appearance:auto}
-#log .formats:has([data-clear]:checked) .resultGraphic{background:repeating-conic-gradient(#181c19 0 25%,#222723 0 50%) 0/22px 22px;border-radius:16px}
-#log .formats .shareSwitches{display:flex;background:transparent;order:-1;padding:0}
-#log .shareSwitches label{min-height:44px;cursor:pointer}
-#log .shareSwitches input[type=checkbox]{padding:0}
-#log .shareSwitches label:has(:disabled){opacity:.5}
 #log .quickLog{max-width:480px;margin:auto}
 #log .quickLog h1{font-size:30px;letter-spacing:-1px;margin:22px 0}
 #log .quickLog h2{font-size:20px;margin:14px 0}
@@ -448,3 +441,8 @@ body:not(.is-recording):has(#studio:not([hidden]) #cameraEmpty:not([hidden])){
 #log .planRows .why{color:#c4cec0;font-size:14px;margin:6px 0 10px}
 #log .numbers summary{cursor:pointer;padding:14px 0;color:#c6d0c6}
 #log .lesson .numbers button.full{background:#272e27;color:#d5fa48;margin-top:14px}
+
+#log .formats .postTabs button{font-size:14px}
+#log .formats .resultGraphic canvas{width:auto;max-width:100%;height:auto;max-height:52svh;border-radius:12px;margin:8px auto;object-fit:contain}
+#log .formats select[data-lift]{width:100%;height:44px;font:500 16px system-ui;background:#202521;color:white;border:none;border-radius:12px;padding:0 12px}
+#log .formats .resultGraphic{display:grid;place-items:center;min-width:0}

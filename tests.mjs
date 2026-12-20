@@ -341,7 +341,7 @@ assert.ok(shouldAsk(calibration,1,priorLog));
 
 assert.equal(calibration.rows[2].kg,'3');
 
-import {muscleTargets,liftRow} from './dist/share.mjs';
+import {topSet,art,liftRow} from './dist/share.mjs';
 const lift=(date,kg,reps)=>({date,groups:[{name:'Dumbbell reverse lunge',area:'Legs',rows:Array(3).fill({kg,reps})}]});
 const todayLift=lift('2026-12-18',16,16);
 assert.deepEqual(liftRow(todayLift.groups[0]),{name:'Reverse lunge',dumbbell:true,sets:3,reps:'16',kg:'16'});
@@ -352,25 +352,23 @@ assert.equal(rowFor([[8,12],[10,12]]).kg,'12');
 assert.equal(rowFor([[10,0]]).kg,'BW');
 import {paint as renderShare,runs} from './dist/share.mjs';
 assert.deepEqual(runs([{kg:2,reps:8},{kg:2,reps:8},{kg:4,reps:6}]),[{weight:'2 kg',reps:8,sets:2},{weight:'4 kg',reps:6,sets:1}]);
-assert.deepEqual([...muscleTargets(todayLift.groups)],['Legs']);
-assert.deepEqual([...muscleTargets([{name:'Bench press'}])],['Chest']);
-for(const withMap of [true,false])for(const clear of [true,false]){
- const labels=[],images=[],backs=[];
- const ctx={measureText:t=>({width:t.length*22}),fillText:t=>labels.push(t),fillRect(){},drawImage:(...args)=>images.push(args),beginPath(){},roundRect:(...args)=>backs.push(args),fill(){},stroke(){},createLinearGradient:()=>({addColorStop(){}})};
+assert.equal(topSet({rows:[{kg:'5',reps:20},{kg:'10',reps:4},{kg:'10',reps:6}]}).reps,6);
+for(const featured of [null,todayLift.groups[0]]){
+ const fills=[],labels=[];
+ const gradient={addColorStop(){}};
+ const ctx=new Proxy({fillText:t=>labels.push(t),fillRect:(...args)=>fills.push(args),createRadialGradient:()=>gradient,createLinearGradient:()=>gradient},{get:(o,k)=>o[k]??(()=>{})});
  const canvas={getContext:()=>ctx};
- renderShare(canvas,todayLift,withMap?{}:null,clear);
- assert.equal(backs.length,clear?0:1);
- assert.equal(images.length,Number(withMap));
- assert.ok(labels.includes('REPS')&&labels.includes('SETS')&&labels.includes('3')&&labels.includes('16'));
- assert.ok(!labels.some(t=>t.includes('PR')||t==='Legs'));
+ art(canvas,todayLift,featured);
+ assert.deepEqual(fills[0],[0,0,1080,featured?1350:1920]);
+ assert.ok(labels.includes(featured?'HEAVIEST SET':'Exercises'));
 }
-console.log('Passed combined muscle and lift exports with rounded and transparent backgrounds.');
+console.log('Passed opaque session and featured lift exports.');
 for(const width of [320,375,390]){
  const drawn=[];
  const ctx={measureText:t=>({width:t.length*23}),fillRect(){},fillText(...args){drawn.push([this.font,...args])}};
  const canvas={getContext:()=>ctx};
  const groups=[todayLift.groups[0],{name:'Dumbbell shoulder press',rows:[8,10,12,14,16].map((reps,i)=>({reps,kg:12+i*2}))}];
- renderShare(canvas,{...todayLift,groups},null,true);
+ renderShare(canvas,{...todayLift,groups});
  const lines=drawn.filter(([font])=>font.includes('42px'));
  assert.equal(lines.length,8);
  assert.equal(new Set(lines.map(v=>v[3])).size,2);
